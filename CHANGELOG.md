@@ -17,3 +17,12 @@ First release.
   preview with per-PR database isolation, cleanup, smoke test asserting the
   deployed app is on the expected database and version, `AGENTS.md` skeleton, PR
   template, permission settings, and project skill starters.
+
+## 0.2.0
+
+- Audit now greps every workflow for `${{ github.event.* }}` inside `run:`
+  blocks — expressions are substituted before the shell parses the script, so
+  backticks in a pull request title or body execute as commands on the runner.
+  Found live in a real repository, where a release-notes linter executed `npm`
+  from a PR description. Caps the CI/CD axis at 1 when present.
+- CI/CD reference gained the rule and the `env:` fix.

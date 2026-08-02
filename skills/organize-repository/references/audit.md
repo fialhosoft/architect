@@ -132,6 +132,17 @@ The axis where mistakes are unrecoverable. Be thorough.
   path reuses the exact same workflow.
 - Concurrency: does a new push cancel the previous run (PRs) and does the release
   queue rather than cancel (never abandon a deploy mid-flight)?
+- **Script injection.** Grep every workflow for `${{ github.event.` appearing
+  inside a `run:` block. Expressions are substituted into the script *before*
+  the shell parses it, so backticks or `$(...)` in a pull request title, body or
+  branch name execute as commands. This is a live remote-execution path in an
+  alarming share of hand-written workflows:
+
+  ```bash
+  grep -rn 'run:' -A20 .github/workflows/ | grep '\${{ *github\.event'
+  ```
+
+  Score the axis no higher than 1 when this is present, whatever else is right.
 - Are third-party actions pinned? Unpinned `@main` on an action with repo secrets
   is a supply-chain finding.
 - Does any job verify the deploy *worked* — a smoke test against the deployed

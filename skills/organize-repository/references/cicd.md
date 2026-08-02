@@ -95,6 +95,39 @@ install the built artifact into a clean directory and import/run it. It catches
 missing files in the package manifest, broken entry points and bad type
 definitions — none of which any unit test sees.
 
+## Never interpolate untrusted input into a `run:` block
+
+```yaml
+# WRONG — the PR body is pasted into the script before the shell runs it
+run: |
+  BODY="${{ github.event.pull_request.body }}"
+```
+
+`${{ }}` is textual substitution performed *before* the shell sees the script.
+Whatever the expression contains becomes part of the program: backticks and
+`$(...)` in a pull request title, body, branch name or commit message execute as
+commands on the runner, with whatever secrets that job holds.
+
+```yaml
+# RIGHT — the value arrives as data; the shell never parses it
+env:
+  BODY: ${{ github.event.pull_request.body }}
+run: |
+  echo "$BODY" | grep -q "## Release Notes"
+```
+
+This is not theoretical: a PR-title/release-notes linter written the wrong way
+executed `npm ci` because a markdown table in a pull request description
+contained backticks. Any author who can open a pull request gets command
+execution.
+
+Audit every `run:` block for `${{ }}` referencing anything an outside party
+controls — `github.event.*` (title, body, comment, label, branch name), commit
+messages, and issue content. Repository variables and secrets are fine; the rule
+is about attacker-controlled text. The same applies to `actions/github-script`:
+use `context` and parameters, never string-concatenate event data into the
+script.
+
 ## Third-party actions
 
 Pin to a tag at minimum, to a commit SHA when the action receives repository
