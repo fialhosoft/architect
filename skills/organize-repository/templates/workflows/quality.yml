@@ -1,0 +1,113 @@
+# TEMPLATE — adapt every command to the target repository before writing it.
+#
+# The reusable quality gate. Called by BOTH the pull request pipeline and the
+# release pipeline, so production is never held to a weaker bar than a PR.
+# Two copies of these steps would drift, and the release copy — the one that
+# reaches users — is always the one that drifts weaker.
+
+name: Quality
+
+on: workflow_call
+
+env:
+  NODE_VERSION: "{{NODE_VERSION}}"
+  # Facade values: the build needs these to exist, but no step here opens a
+  # connection to a real service.
+  #
+  # Placeholders must have the REAL SHAPE when the app validates format. A
+  # value like "test" against a validating app produces a build that silently
+  # ships with the feature disabled, and CI stays green.
+  {{BUILD_TIME_ENV_PLACEHOLDERS}}
+
+jobs:
+  verify:
+    name: Lint, types, tests and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: {{PACKAGE_MANAGER}}
+
+      - name: Install dependencies
+        run: {{INSTALL_COMMAND}}
+
+      - name: Lint
+        run: {{LINT_COMMAND}}
+
+      - name: Types
+        run: {{TYPECHECK_COMMAND}}
+
+      - name: Tests
+        run: {{TEST_COMMAND}}
+
+      - name: Production build
+        run: {{BUILD_COMMAND}}
+
+  # Include this job only when the project has a database with a migration
+  # history. Delete it otherwise — an empty job that always passes trains
+  # people to ignore the check list.
+  migrations:
+    name: Migrations
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    env:
+      # Migrations need a DIRECT connection. Connection poolers do not support
+      # the session-level operations migrations rely on.
+      {{MIGRATION_DB_URL_VAR}}: postgresql://postgres:postgres@localhost:5432/migrate_check
+      SHADOW_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/drift_check
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: {{PACKAGE_MANAGER}}
+
+      - name: Install dependencies
+        run: {{INSTALL_COMMAND}}
+
+      - name: Validate schema
+        run: {{SCHEMA_VALIDATE_COMMAND}}
+
+      - name: Prepare verification databases
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres:postgres@localhost:5432/postgres" \
+            -c 'CREATE DATABASE migrate_check;' \
+            -c 'CREATE DATABASE drift_check;'
+
+      # Proves the full history applies to an empty database: catches broken
+      # ordering, corrupted files and invalid SQL before production sees them.
+      - name: Apply all migrations from zero
+        run: {{MIGRATE_DEPLOY_COMMAND}}
+
+      # Proves the schema file and the migration history tell the same story.
+      # Without this, a schema edited without a migration (or the reverse) only
+      # surfaces in production. This is the highest-value database check in CI
+      # and almost no repository has it.
+      - name: Detect schema/migration drift
+        run: |
+          {{MIGRATE_DIFF_COMMAND}} \
+          && echo "Schema and migrations are in sync." \
+          || {
+            echo "::error::The schema diverges from the migration history."
+            echo "Run '{{MIGRATE_DEV_COMMAND}}' and commit the generated migration."
+            exit 1
+          }

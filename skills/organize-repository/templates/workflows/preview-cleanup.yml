@@ -1,0 +1,30 @@
+# TEMPLATE — adapt to the target repository and database provider.
+#
+# Deletes the pull request's database branch when it closes. Without this,
+# branches accumulate until they hit the provider's quota — which happens at the
+# worst possible moment, blocking every new pull request at once.
+
+name: Preview cleanup
+
+on:
+  pull_request:
+    types: [closed]
+
+jobs:
+  delete-db-branch:
+    name: Delete the database branch
+    runs-on: ubuntu-latest
+    # Same condition as preview.yml: where no branch was created (fork or bot,
+    # neither of which sees the secrets), there is nothing to delete.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.login != 'dependabot[bot]'
+
+    steps:
+      - name: Delete preview/pr-${{ github.event.pull_request.number }}
+        uses: neondatabase/delete-branch-action@v3
+        continue-on-error: true # the branch may never have been created
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          branch: preview/pr-${{ github.event.pull_request.number }}
+          api_key: ${{ secrets.NEON_API_KEY }}

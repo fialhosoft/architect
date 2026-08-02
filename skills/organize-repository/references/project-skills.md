@@ -1,0 +1,178 @@
+# Agent instructions and project skills
+
+What you leave behind here decides whether the next agent works *with* the repo
+or against it. This is the highest-leverage stage, and the one most often done
+badly — by restating the directory tree instead of encoding judgement.
+
+## Layout
+
+Vendor-neutral content, one physical location, an index any tool can follow.
+
+```
+AGENTS.md                    ← source of truth, committed. Open standard.
+CLAUDE.md                    ← one line: @AGENTS.md
+.claude/
+  skills/<name>/SKILL.md     ← workflows
+  agents/reviewer.md         ← read-only review subagent
+  settings.json              ← permissions (committed; settings.local.json is not)
+docs/DEPLOY.md               ← deep reference the skills link to
+```
+
+Why this shape:
+
+- `AGENTS.md` is the cross-tool standard — Codex, Cursor, Copilot, Antigravity
+  and others read it. It holds everything portable.
+- `CLAUDE.md` is a one-line import so there is exactly one file to maintain:
+  ```markdown
+  @AGENTS.md
+  ```
+- Skills live under `.claude/skills/` because that is the only path a tool
+  auto-loads, and there is no setting to point elsewhere. The *content* is plain
+  markdown with no vendor coupling, and `AGENTS.md` indexes each one by explicit
+  path — so an agent that does not auto-load them still finds them.
+- Committed symlinks are not a portable alternative: they break on Windows
+  without developer mode. Do not introduce them.
+
+**If the repo already uses a tool for this** (agentlink, or its own convention),
+respect it. Detect `.agentlink/`, `.agents/`, `.cursor/rules/` and work within
+what is there rather than adding a competing layout.
+
+**If the repo has competing instruction files**, consolidate. Multiple sources
+that disagree are worse than one imperfect source: pick the authoritative one,
+merge what is still true, and delete or clearly mark the rest as historical.
+
+## Writing `AGENTS.md`
+
+Target 100–200 lines. It is loaded into context every session, so every line
+costs. Cut anything an agent can discover by reading the code in ten seconds.
+
+Sections that earn their place:
+
+1. **What this project is** — two or three sentences, including who uses it and
+   what breaking it costs.
+2. **Deliberate decisions that look wrong** — the highest-value section. "There
+   is no authentication; residents identify by apartment number. This is
+   intentional. Do not add auth without asking." Without this, every agent
+   helpfully proposes the same change forever.
+3. **Stack** — a table. Versions only where they change how you write code.
+4. **Commands** — the real ones, especially the single `verify` command.
+5. **Structure** — one line per directory, saying what belongs there. Not a tree
+   dump; a placement guide.
+6. **Business rules** — the numbers and constraints, with *why*, and where each
+   one lives in code. Mark them as requiring permission to change.
+7. **Conventions the CI enforces** — with the reason. "This module must not
+   import the ORM: it is imported by client components and would pull the whole
+   client into the browser bundle." A rule with a reason survives; a bare rule
+   gets rationalized away.
+8. **Workflow** — the loop from branch to merge, and which steps are the human's.
+9. **Environment variables** — name, where it is set, what breaks without it.
+10. **Skill index** — path and one line on when to use each.
+
+Write the *why* everywhere. It is what separates instructions that hold up from
+instructions that get overridden the first time they are inconvenient.
+
+## Writing skills
+
+A skill is a **procedure with judgement**, not documentation. If it does not
+change what the agent does at a decision point, it should be a doc instead.
+
+### Frontmatter
+
+```yaml
+---
+name: develop-feature
+description: <what it does> + <when to use it, with the literal phrases a user says>
+---
+```
+
+The description is the only thing loaded until the skill triggers, so it must
+carry the trigger phrases. `"Use when the user says 'implement', 'add', 'change
+the behaviour of'..."` beats an abstract summary — matching is what makes a skill
+fire at the right moment.
+
+### Body
+
+- Numbered steps in execution order.
+- Real commands, copy-pasteable, with the repo's actual paths.
+- **The reason for each non-obvious step**, ideally the incident behind it:
+  *"This step exists because its absence broke production in March."* That
+  sentence is why the step survives.
+- Explicit stop conditions: when to refuse, when to ask, when to escalate.
+- Links to the deep reference rather than inlining it.
+- Correct and incorrect examples where a mistake is likely. Show the failure, not
+  just the fix.
+
+### The standard set
+
+Adapt names to the repo's language convention; drop any that do not apply.
+
+| Skill | Purpose | Include when |
+|-------|---------|--------------|
+| `develop-feature` | the main loop: scope → code → test → changeset → commit → PR | always |
+| `fix-bug` | reproduce → regression test → fix → verify | always |
+| `open-pull-request` | pre-flight checks, PR body, watching CI | always |
+| `testing` | how to test *here*: mocks, fixtures, patterns | always |
+| `database-migration` | expand/contract, drift, branch isolation | there is a database |
+| `diagnose-deploy` | what to check when it breaks, in order | there is a deploy pipeline |
+
+`develop-feature` is the anchor and should contain: where each kind of code
+belongs, the constraints CI enforces, the testing requirement, the changeset
+step, the commit convention, and who opens the PR versus who merges.
+
+### Common failure modes in generated skills
+
+- **Generic advice.** "Write clean code", "follow best practices". Delete. If it
+  would apply to any repo, it teaches nothing about this one.
+- **Restating the file tree.** The agent can read the tree. Say what *belongs*
+  where and what must never go where.
+- **No stop conditions.** A skill that never says "stop and ask" produces an
+  agent that changes business rules unilaterally.
+- **Rules without reasons.** They get overridden the first time they are
+  inconvenient, and nobody knows what broke.
+- **Silent staleness.** A skill referencing a command that no longer exists is
+  worse than no skill. Verify every command you write actually runs.
+
+## The reviewer subagent
+
+A read-only agent that checks a branch against this repo's conventions before the
+PR opens. It must be explicitly read-only — no edits, no commits — and it must
+report findings for the main agent to fix.
+
+Its checklist is the repo's real failure modes, in severity order:
+
+1. **CI blockers** — missing changeset, schema/migration drift, missing test for
+   changed behaviour, lint violations that are build errors here.
+2. **Repo conventions** — the import constraints, magic numbers that belong in a
+   constants module, language of user-facing strings, generated files edited by
+   hand.
+3. **Production risk** — destructive migrations, unauthenticated write endpoints,
+   N+1 queries, secrets read at module top level, new env vars not configured
+   everywhere.
+
+Tell it explicitly not to invent findings to appear useful, and to state clearly
+when it found nothing. An agent that always finds three things trains people to
+ignore it.
+
+## Permissions
+
+`.claude/settings.json`, committed. Calibrate by consequence, not by tool:
+
+```json
+{
+  "permissions": {
+    "allow": ["read-only inspection, tests, lint, typecheck, build, git status/diff/log"],
+    "ask":   ["migrations, deploys, anything writing to a real environment"],
+    "deny":  ["force push, push to the protected branch, merging pull requests"]
+  }
+}
+```
+
+`deny` is where the branching model becomes real for the agent — especially on
+repos where the platform cannot enforce protection server-side. It is the only
+enforcement that exists there, so make it match the intended flow exactly.
+
+## Verify before handing off
+
+For every command written into `AGENTS.md` or a skill, run it. A generated
+instruction set full of commands that do not exist is worse than nothing: it
+looks authoritative and it is wrong.

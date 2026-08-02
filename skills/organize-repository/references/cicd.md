@@ -1,0 +1,168 @@
+# CI/CD design
+
+## The one structural rule
+
+**Production must pass through the exact same gates as a pull request — the same
+job, not an equivalent one.**
+
+Extract every quality gate into a single reusable workflow and call it from both
+the PR pipeline and the release pipeline:
+
+```yaml
+# .github/workflows/quality.yml
+on: workflow_call
+```
+
+```yaml
+# ci.yml (pull_request)          # release.yml (push to main)
+jobs:                             jobs:
+  quality:                          quality:
+    uses: ./.github/workflows/quality.yml
+```
+
+Two copies of "lint, test, build" drift. When they drift, the release path is
+always the weaker one, and that is exactly the path that reaches users. This
+single decision prevents an entire category of incident.
+
+## Pipeline anatomy
+
+```
+PULL REQUEST
+  quality        lint · types · tests · build          ← reusable, shared with release
+  migrations     apply from zero · schema/history drift  (if there is a database)
+  changeset      a version note exists, or an explicit opt-out label
+  preview        isolated database → migrate → build → deploy → smoke test → comment URL
+
+MERGE TO DEFAULT BRANCH
+  quality        the same reusable workflow, again
+  version        consume changesets → bump → CHANGELOG → tag → GitHub Release
+  migrate        production database, before the deploy
+  deploy         production
+  smoke test     assert it responds, on the right database, at the right version
+
+PR CLOSED
+  cleanup        destroy the ephemeral database branch
+```
+
+## Concurrency
+
+```yaml
+# PR: a new push makes the previous run pointless
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# Release: never cancel — queue. A cancelled deploy is a half-deployed system.
+concurrency:
+  group: release-production
+  cancel-in-progress: false
+```
+
+Getting this backwards on the release path is how a deploy gets abandoned between
+"migrations applied" and "code promoted".
+
+## Failure messages are part of the deliverable
+
+A CI failure is read by someone who did not write the workflow, usually in a
+hurry. Every gate that can fail for a fixable reason must print the fix:
+
+```bash
+echo "::error::No changeset found in this pull request."
+echo "Run 'npm run changeset' and commit the generated file in .changeset/."
+echo "If the change does not deserve a version, apply the 'skip-changeset' label."
+```
+
+Where a failure could mean production is in a partial state, say what state it is
+in. "The version push was rejected — nothing was applied to production, the
+release stopped before migrations" turns a panic into a retry.
+
+## Matrix builds — only when they earn it
+
+A matrix multiplies cost and time. Add an axis only when a real consumer depends
+on it:
+
+| Add an axis for | When |
+|---|---|
+| Operating system | The code touches paths, file permissions, shells, or native modules — or contributors develop on different OSes. A Linux-only deployed web app does not need it. |
+| Runtime version | A published library declaring a version range. Test the floor and the ceiling of what you claim to support. |
+| Platform | Mobile: iOS and Android build separately and break separately. |
+
+An application deployed to one Linux runtime should build once. Spending four
+jobs to prove a Next.js app compiles on macOS is cost with no information.
+
+For anything published or installed by others, add a **consumer smoke test**:
+install the built artifact into a clean directory and import/run it. It catches
+missing files in the package manifest, broken entry points and bad type
+definitions — none of which any unit test sees.
+
+## Third-party actions
+
+Pin to a tag at minimum, to a commit SHA when the action receives repository
+secrets. An unpinned action with access to a deploy token is a supply-chain
+exposure. Add Dependabot for `github-actions` so pinned versions still get
+updated.
+
+## Bot pull requests
+
+Dependabot runs against a **separate secret vault**. Actions secrets arrive empty
+in its PRs, so any job needing them must skip explicitly:
+
+```yaml
+if: github.event.pull_request.user.login != 'dependabot[bot]'
+```
+
+Mirroring deploy credentials into the Dependabot vault to "fix" this gives a
+dependency bump access to production infrastructure. Don't. Let bot PRs run the
+quality gate only, and exempt them from the changeset requirement by author —
+they cannot write a changeset, and their bump ships with the next release.
+
+Forks have the same constraint for the same reason: GitHub does not expose
+secrets to pull requests from forks.
+
+## Scheduled jobs
+
+GitHub Actions `schedule` is deprioritized on low-traffic repositories. A `*/5`
+cron can realistically fire once every one to three hours, and no configuration
+changes this. For anything time-sensitive:
+
+- use an external scheduler hitting an authenticated endpoint,
+- keep the Actions schedule as a redundant safety net,
+- and make the job **idempotent and tolerant of lateness**, so a delayed run
+  catches up instead of losing work.
+
+Never build a user-visible timing guarantee on `schedule` alone.
+
+## Deploy safety
+
+- **Turn off the host's own git auto-deploy** when CI owns deployment (Vercel:
+  `vercel.json` → `git.deploymentEnabled: false`; Netlify: lock the branch
+  deploy). Otherwise every push bypasses every gate you just built — two deploy
+  paths, one of them unverified.
+- **Deploy from a build artifact**, not from source built on the host, so the
+  thing you tested is the thing you ship.
+- **Every deploy ends in a smoke test.** Not "did the upload finish" — does the
+  app respond, on the right database, at the right version. See
+  `environments-and-data.md`.
+- **Know the rollback command before you need it.** Put it in the deploy doc.
+
+## Cleanup
+
+Ephemeral resources accumulate until they hit a quota, usually at the worst time.
+Add a scheduled maintenance job for preview deployments and orphaned database
+branches. Two rules: default to dry-run on manual invocation, and **never touch
+production deployments** — they are the instant-rollback targets, and their
+history is worth far more than the storage.
+
+## Documenting the pipeline
+
+Write `docs/DEPLOY.md` (or extend the existing one) with:
+
+- a diagram of the whole flow, PR to production;
+- what each gate prevents, in one line each;
+- the expand/contract rule and why the ordering demands it;
+- every environment variable, where it is set, what breaks without it;
+- the rollback procedure;
+- known platform quirks that have already burned this project.
+
+This document is what the `diagnose-deploy` project skill reads when something
+breaks at an inconvenient hour.

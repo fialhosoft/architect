@@ -1,0 +1,71 @@
+# TEMPLATE — adapt to the target repository.
+#
+# The pull request gate. Everything here must be reproducible locally with a
+# single command, or people stop trusting it.
+
+name: CI
+
+on:
+  pull_request:
+    branches: [{{TARGET_BRANCHES}}]
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+  workflow_dispatch:
+
+# A new push makes the previous run pointless — cancel it. (The release
+# pipeline does the opposite: it queues, because a cancelled deploy leaves a
+# half-deployed system.)
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Quality
+    uses: ./.github/workflows/quality.yml
+
+  # Include only if the project uses changesets. With release-please or
+  # semantic-release, replace this with a commit/PR-title lint job — under
+  # squash merges the PR TITLE becomes the commit message, so that is what
+  # determines the version bump and that is what must be linted.
+  changeset:
+    name: Changeset
+    runs-on: ubuntu-latest
+    # Escape hatch for changes that genuinely deserve no version (an isolated
+    # workflow tweak). Bots are exempted BY AUTHOR, not by label: a bot can
+    # only apply labels that already exist, and nobody is there to add one.
+    if: >-
+      ${{
+        !contains(github.event.pull_request.labels.*.name, 'skip-changeset')
+        && github.event.pull_request.user.login != 'dependabot[bot]'
+      }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "{{NODE_VERSION}}"
+          cache: {{PACKAGE_MANAGER}}
+
+      - name: Install dependencies
+        run: {{INSTALL_COMMAND}}
+
+      # Explicit refspec: guarantees the base branch exists locally for
+      # `--since`, regardless of how the checkout configured the remote.
+      - name: Ensure comparison base
+        run: git fetch origin {{DEFAULT_BRANCH}}:refs/remotes/origin/{{DEFAULT_BRANCH}}
+
+      - name: Check for a changeset
+        run: |
+          if npx changeset status --since=origin/{{DEFAULT_BRANCH}}; then
+            echo "Changeset found."
+          else
+            echo "::error::No changeset in this pull request."
+            echo "Run '{{CHANGESET_COMMAND}}' and commit the generated file in .changeset/."
+            # `changeset --empty` does NOT satisfy this check: `status --since`
+            # only counts changesets that declare a release. For a change that
+            # deserves no version, use the label.
+            echo "If the change does not deserve a version, apply the 'skip-changeset' label."
+            exit 1
+          fi

@@ -1,0 +1,113 @@
+<!--
+TEMPLATE — this is a skeleton, not a form to fill in mechanically.
+
+Target 100-200 lines. It loads into context every session, so every line costs.
+Delete any section this project does not need. Cut anything an agent can learn
+by reading the code in ten seconds.
+
+The single most valuable section is "Deliberate decisions". Without it, every
+agent that ever touches this repo will propose the same "improvement" forever.
+-->
+
+# {{PROJECT_NAME}}
+
+{{One paragraph: what this is, who uses it, and what breaking it costs.}}
+
+## Deliberate decisions
+
+<!-- Choices that look like oversights and are not. Each one: the decision, the
+     reason, and whether it may be revisited. This section prevents an endless
+     loop of well-meaning agents undoing considered choices. -->
+
+- **{{Decision}}** — {{why}}. **Do not change without asking.**
+
+## Stack
+
+| Layer | Choice |
+| ----- | ------ |
+| {{Language / runtime}} | {{version, if it changes how you write code}} |
+| {{Framework}} | |
+| {{Data}} | |
+| {{Hosting}} | |
+| {{Tests}} | |
+| {{Versioning}} | |
+
+## Commands
+
+```bash
+{{DEV_COMMAND}}       # development server
+{{VERIFY_COMMAND}}    # lint + types + tests + build — run before finishing
+{{TEST_COMMAND}}      # tests only
+{{MIGRATE_COMMAND}}   # create a migration from the schema (development)
+{{CHANGESET_COMMAND}} # describe the change for versioning
+```
+
+## Structure
+
+```
+{{dir}}/    {{what belongs here — and what must never go here}}
+```
+
+<!-- A placement guide, not a tree dump. The agent can list files itself; what
+     it cannot infer is which directory a new piece of code belongs in. -->
+
+## Business rules
+
+<!-- The numbers and constraints, with the reasoning, and where each lives in
+     code. Mark the ones that need permission to change. -->
+
+- {{Rule}} (`{{CONSTANT_NAME}}` in `{{file}}`) — {{why it is this value}}.
+
+These values live in `{{constants file}}`. Change the number there — never
+scatter the literal through the code.
+
+## Conventions this repository enforces
+
+<!-- Only conventions that are actually enforced, each with its reason. A rule
+     without a reason gets rationalized away the first time it is inconvenient. -->
+
+- **{{Convention}}** — {{what breaks without it}}.
+- **Language**: {{which language for UI text, errors, comments, commits}}.
+
+## Workflow
+
+```
+create a branch  ->  implement  ->  verify  ->  changeset  ->  commit  ->  pull request
+                                                                     ->  YOU merge
+```
+
+1. **Every change needs a {{changeset/conventional commit}}.** CI fails without it.
+2. **Every behaviour change needs a test.** A bug fixed without a regression test
+   comes back.
+3. **`{{VERIFY_COMMAND}}` must pass** before the task is considered done.
+4. **Migrations are always additive.** They run before the deploy; a destructive
+   one takes down the version still serving traffic. See `docs/DEPLOY.md`.
+5. **The agent commits and opens the pull request; the human merges.** Never
+   commit directly to `{{PRODUCTION_BRANCH}}`.
+
+## Environments
+
+| Environment | Database | Deploy |
+| ----------- | -------- | ------ |
+| Local | {{}} | {{}} |
+| Preview | {{isolated per pull request}} | {{}} |
+| Production | {{}} | {{}} |
+
+## Environment variables
+
+| Name | Where | Purpose | Without it |
+| ---- | ----- | ------- | ---------- |
+| `{{VAR}}` | {{where it is set}} | {{}} | {{degrades / fails to build}} |
+
+## Skills
+
+<!-- Explicit paths so any agent finds them, not only ones that auto-load. -->
+
+| Skill | Use when |
+| ----- | -------- |
+| [`develop-feature`](.claude/skills/develop-feature/SKILL.md) | implementing anything |
+| [`fix-bug`](.claude/skills/fix-bug/SKILL.md) | something is broken |
+| [`open-pull-request`](.claude/skills/open-pull-request/SKILL.md) | ready to submit |
+| [`testing`](.claude/skills/testing/SKILL.md) | writing or debugging tests |
+| [`database-migration`](.claude/skills/database-migration/SKILL.md) | changing the data model |
+| [`diagnose-deploy`](.claude/skills/diagnose-deploy/SKILL.md) | CI or production is broken |

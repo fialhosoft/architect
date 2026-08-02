@@ -1,0 +1,121 @@
+# TEMPLATE — adapt to the target repository and database provider.
+#
+# Every pull request gets:
+#   - an isolated database branch (a copy of production, without touching it);
+#   - a deployment pointed at that branch;
+#   - a smoke test PROVING the deployment is not talking to production.
+#
+# The last point is the one that matters. Creating an isolated database means
+# nothing if the deployed app does not actually use it — a stale build env or a
+# host-level override silently wins, and nobody notices until a preview writes
+# to production.
+
+name: Preview
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    name: Database branch + preview deploy
+    runs-on: ubuntu-latest
+
+    # Two cases where the secrets never arrive, so there is nothing to build:
+    #   - forks: GitHub does not expose secrets to PRs from outside the repo;
+    #   - Dependabot: its PRs read a SEPARATE secret vault. Mirroring deploy
+    #     credentials there would give a dependency bump access to production
+    #     infrastructure. The quality gate still runs on these PRs.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.login != 'dependabot[bot]'
+
+    permissions:
+      contents: read
+      pull-requests: write
+
+    environment:
+      name: preview
+      url: ${{ steps.deploy.outputs.url }}
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "{{NODE_VERSION}}"
+          cache: {{PACKAGE_MANAGER}}
+
+      - name: Install dependencies
+        run: {{INSTALL_COMMAND}}
+
+      # --- Database isolation -------------------------------------------------
+      # Neon shown here. For Supabase use `supabase branches create`; for a
+      # generic server, create a database per PR from a sanitized template.
+      # See references/environments-and-data.md.
+      - name: Create/reuse database branch
+        id: db
+        uses: neondatabase/create-branch-action@v6
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          parent_branch: ${{ vars.NEON_PRODUCTION_BRANCH || '{{PRODUCTION_BRANCH}}' }}
+          branch_name: preview/pr-${{ github.event.pull_request.number }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+
+      # Runs against the PR's branch, never production. A broken migration
+      # fails the pull request here — and only here.
+      - name: Apply this PR's migrations to its branch
+        run: {{MIGRATE_DEPLOY_COMMAND}}
+        env:
+          # Direct connection: poolers break migrations.
+          {{MIGRATION_DB_URL_VAR}}: ${{ steps.db.outputs.db_url }}
+
+      # --- Build and deploy ---------------------------------------------------
+      - name: Build and deploy preview
+        id: deploy
+        env:
+          DATABASE_URL: ${{ steps.db.outputs.db_url_pooled }}
+        run: |
+          {{PREVIEW_DEPLOY_COMMANDS}}
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      # --- Prove the isolation ------------------------------------------------
+      - name: Determine the expected database
+        id: expected
+        env:
+          DB_URL: ${{ steps.db.outputs.db_url_pooled }}
+        run: |
+          endpoint=$(node -e "
+            const { hostname } = new URL(process.env.DB_URL);
+            process.stdout.write(hostname.split('.')[0].replace(/-pooler\$/, ''));
+          ")
+          echo "endpoint=$endpoint" >> "$GITHUB_OUTPUT"
+          echo "Preview must be connected to: $endpoint"
+
+      - name: Verify the preview responds and uses the PR's database
+        run: node .github/scripts/smoke-test.mjs "${{ steps.deploy.outputs.url }}"
+        env:
+          HEALTH_SECRET: ${{ secrets.HEALTH_SECRET }}
+          EXPECTED_DB_ENDPOINT: ${{ steps.expected.outputs.endpoint }}
+
+      - name: Comment the URL on the pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr comment ${{ github.event.pull_request.number }} --body "$(cat <<'EOF'
+          ### Preview ready
+
+          | | |
+          | --- | --- |
+          | **App** | ${{ steps.deploy.outputs.url }} |
+          | **Database** | `preview/pr-${{ github.event.pull_request.number }}` |
+          | **Commit** | `${{ github.event.pull_request.head.sha }}` |
+
+          This PR's migrations are applied to its own database branch, which is
+          deleted automatically when the pull request closes.
+          EOF
+          )"

@@ -1,0 +1,16 @@
+{
+  "name": "architect",
+  "version": "0.1.0",
+  "description": "Repository organization consultant. Audits any repo — new or legacy — and sets up the branching, environments, database isolation, CI/CD, versioning, testing and agent skills that make AI-assisted development reliable.",
+  "author": {
+    "name": "fialhosoft"
+  },
+  "homepage": "https://github.com/fialhosoft/architect",
+  "keywords": [
+    "ci-cd",
+    "repository-setup",
+    "developer-experience",
+    "agent-skills",
+    "release-management"
+  ]
+}

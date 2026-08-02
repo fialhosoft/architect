@@ -1,0 +1,99 @@
+---
+name: open-pull-request
+description: Commit, push and open a pull request for {{PROJECT_NAME}}, with pre-flight validation and follow-through on the CI checks. Use when the user says "open the PR", "submit this", "send it for review", or asks why the checks are failing.
+---
+
+<!-- TEMPLATE — adapt commands and the target branch to the real project. -->
+
+# Open a pull request
+
+In this repository **you commit, push and open the pull request.** The user's
+only manual step is the merge.
+
+## 1. Pre-flight
+
+Run in order, and **do not open the pull request if anything fails**:
+
+```bash
+git branch --show-current          # must not be {{PRODUCTION_BRANCH}}
+git status --short                 # what is still uncommitted
+{{VERIFY_COMMAND}}                 # lint + types + tests + build
+```
+
+Confirm a version note exists:
+
+```bash
+git fetch origin {{TARGET_BRANCH}}
+{{CHANGESET_STATUS_COMMAND}}
+```
+
+If there is none, stop and offer to create one — CI fails without it. If the
+change genuinely deserves no version, the route is the `skip-changeset` label,
+not an empty changeset.
+
+If the schema changed, confirm the migration is additive and say so in the
+description.
+
+## 2. Commit what is pending
+
+Follow the commit convention in the `develop-feature` skill. Before staging,
+check nothing unwanted is entering:
+
+```bash
+git status --porcelain
+```
+
+Nothing from `.env*`, build output, or generated directories. If any appear,
+`.gitignore` is wrong — fix that first rather than staging selectively.
+
+## 3. Push and open
+
+```bash
+git push -u origin "$(git branch --show-current)"
+
+gh pr create --base {{TARGET_BRANCH}} --title "<type>: <short summary>" --body "$(cat <<'EOF'
+## What changes
+
+<one or two sentences, from the user's point of view>
+
+## How to validate
+
+<steps in the preview environment, or "covered by tests X and Y">
+
+## Checklist
+
+- [x] `{{VERIFY_COMMAND}}` passes locally
+- [x] New or changed behaviour has a test
+- [x] There is a version note
+- [ ] Migration — none / additive / destructive (two-step plan below)
+EOF
+)"
+```
+
+Fill the checklist honestly. An unchecked box with an explanation is useful; a
+checked box that is not true is worse than no template.
+
+## 4. Follow the checks
+
+```bash
+gh pr checks --watch
+```
+
+Do not hand off on a red pipeline. If a check fails:
+
+| Failing check | First thing to look at |
+| ------------- | ---------------------- |
+| Quality | reproduce with `{{VERIFY_COMMAND}}`; it runs the same steps |
+| Migrations | schema and migration history disagree — see `database-migration` |
+| Changeset | no version note, or the wrong base for comparison |
+| Preview | see the `diagnose-deploy` skill |
+
+Some failures are environmental (missing secret, a fork or bot PR without
+access). Distinguish those from real failures and say which is which — do not
+report an environmental failure as "the checks are green".
+
+## 5. Report
+
+Give the user: the PR URL, what changed and why, which tests cover it, whether
+there is a migration and whether it is additive, and the current check status.
+Then stop — **the merge is theirs.**

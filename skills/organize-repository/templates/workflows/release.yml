@@ -1,0 +1,142 @@
+# TEMPLATE — adapt to the target repository.
+#
+# Fires when a pull request is merged into the production branch.
+#
+# The order below is deliberate and not negotiable:
+#
+#   quality -> version -> migrate -> deploy -> smoke test
+#
+# Migrations run BEFORE the deploy because the new code may depend on new
+# columns. That leaves a window where the OLD code runs against the NEW schema,
+# which is exactly why every migration must be additive (expand/contract).
+#
+# The version commit is pushed BEFORE migrations and deploy so that a rejected
+# push — usually branch protection blocking the bot — costs nothing: production
+# was never touched.
+
+name: Release
+
+on:
+  push:
+    branches: [{{PRODUCTION_BRANCH}}]
+  workflow_dispatch:
+
+# Never two releases at once. Queue instead of cancelling: a cancelled deploy
+# can leave migrations applied with the old code still serving.
+concurrency:
+  group: release-production
+  cancel-in-progress: false
+
+jobs:
+  quality:
+    name: Quality
+    uses: ./.github/workflows/quality.yml
+
+  release:
+    name: Version and publish
+    needs: quality
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write # version commit, tag, GitHub Release
+
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.url }}
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "{{NODE_VERSION}}"
+          cache: {{PACKAGE_MANAGER}}
+
+      - name: Install dependencies
+        run: {{INSTALL_COMMAND}}
+
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Apply changesets
+        id: version
+        run: |
+          pending=$(find .changeset -name '*.md' ! -name 'README.md' | wc -l)
+          if [ "$pending" -eq 0 ]; then
+            echo "No pending changesets — keeping the current version."
+            echo "released=false" >> "$GITHUB_OUTPUT"
+            echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          {{VERSION_COMMAND}}
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "released=true" >> "$GITHUB_OUTPUT"
+
+          git add -A
+          # [skip ci] prevents a release loop. (A push made with the default
+          # GITHUB_TOKEN does not trigger workflows anyway — that is by design.)
+          git commit -m "chore(release): v$version [skip ci]"
+          npx changeset tag
+
+          if ! git push --follow-tags origin HEAD:{{PRODUCTION_BRANCH}}; then
+            echo "::error::Push of the version commit was rejected."
+            echo ""
+            echo "Nothing was applied to production — the release stopped before migrations."
+            echo ""
+            echo "This is almost always the branch ruleset blocking the Actions bot. Fix by:"
+            echo "  a) allowing the GitHub Actions app to bypass required checks, or"
+            echo "  b) pushing with a PAT instead of GITHUB_TOKEN."
+            echo "Then re-run: gh workflow run release.yml"
+            exit 1
+          fi
+
+      - name: Create GitHub Release
+        if: steps.version.outputs.released == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          node .github/scripts/extract-changelog.mjs "$VERSION" > /tmp/notes.md
+          [ -s /tmp/notes.md ] || echo "Release v$VERSION" > /tmp/notes.md
+          gh release create "v$VERSION" --title "v$VERSION" --notes-file /tmp/notes.md
+
+      # Before the deploy: the new code may need the new schema.
+      - name: Apply migrations to production
+        env:
+          {{MIGRATION_DB_URL_VAR}}: ${{ secrets.PRODUCTION_DATABASE_URL_UNPOOLED }}
+        run: |
+          {{MIGRATE_STATUS_COMMAND}} || true
+          {{MIGRATE_DEPLOY_COMMAND}}
+
+      - name: Deploy
+        id: deploy
+        run: |
+          {{DEPLOY_COMMANDS}}
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      # "Deployed" is not "working". This asserts the app responds, is on the
+      # production database, and is serving this release.
+      - name: Verify production
+        run: node .github/scripts/smoke-test.mjs "${{ vars.PRODUCTION_URL || steps.deploy.outputs.url }}"
+        env:
+          HEALTH_SECRET: ${{ secrets.HEALTH_SECRET }}
+          EXPECTED_DB_ENDPOINT: ${{ steps.expected.outputs.endpoint }}
+          EXPECTED_VERSION: ${{ steps.version.outputs.version }}
+
+      - name: Summary
+        run: |
+          {
+            echo "## Release complete"
+            echo ""
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| Version | \`v${{ steps.version.outputs.version }}\` |"
+            echo "| Bumped | ${{ steps.version.outputs.released }} |"
+            echo "| URL | ${{ steps.deploy.outputs.url }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
