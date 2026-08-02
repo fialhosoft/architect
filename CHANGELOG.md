@@ -39,3 +39,11 @@ First release.
 - Environments reference: the shadow database needed to replay migration
   history, and a warning to check migration CLI flags against the lockfile
   version rather than from memory.
+
+## 0.4.0
+
+- Project-skills reference: commit with the identity the repository is
+  configured with, never one taken from the agent session. A mismatched email
+  is not cosmetic — deploy integrations refuse to build a commit they cannot
+  attribute to an account, and correcting it costs an authorship rewrite and a
+  force-push.

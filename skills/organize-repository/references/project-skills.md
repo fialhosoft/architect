@@ -171,6 +171,25 @@ ignore it.
 repos where the platform cannot enforce protection server-side. It is the only
 enforcement that exists there, so make it match the intended flow exactly.
 
+## Commit as the repository, not as the session
+
+Use the identity the repository is already configured with:
+
+```bash
+git config user.name    # use this
+git config user.email   # and this
+```
+
+Never substitute an address from the agent session or the user's profile. They
+are frequently different, and an email not linked to the platform account breaks
+things that check commit provenance — deploy integrations refuse to build
+("couldn't verify an account for the commit"), signature verification fails, and
+contribution history is attributed to nobody.
+
+If the repository has no configured identity, ask rather than guess. This is
+cheap to get right and annoying to correct: fixing it means rewriting authorship
+and force-pushing.
+
 ## Verify before handing off
 
 For every command written into `AGENTS.md` or a skill, run it. A generated
