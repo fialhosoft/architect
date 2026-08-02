@@ -61,6 +61,41 @@ concurrency:
 Getting this backwards on the release path is how a deploy gets abandoned between
 "migrations applied" and "code promoted".
 
+## A gate must distinguish "the thing is wrong" from "the gate is broken"
+
+The most common way a new check does damage is by collapsing both into one
+branch:
+
+```bash
+# WRONG — every non-zero exit becomes "your schema diverged"
+some-check --exit-code && echo "in sync" || { echo "::error::schema diverged"; exit 1; }
+```
+
+When the command itself fails — a renamed flag, a missing service, a version
+bump — the job reports the *domain* failure it was written to detect. The author
+then follows the instructions and "fixes" a problem that does not exist. This
+happened while writing a Prisma drift check: a flag renamed between major
+versions made the gate announce schema drift on every run.
+
+Handle the exit codes explicitly, and say so when the tool broke:
+
+```bash
+set +e
+some-check --exit-code
+code=$?
+set -e
+case "$code" in
+  0) echo "In sync." ;;
+  2) echo "::error::Real drift. Run <fix command>."; exit 1 ;;
+  *) echo "::error::The check itself failed (exit $code) — this is NOT drift."; exit 1 ;;
+esac
+```
+
+Whenever a tool documents distinct exit codes, use them. When it does not,
+verify the failing path deliberately: run the check against input you know is
+bad, and confirm it fails *for the stated reason*. A gate you have only ever
+seen pass is a gate you have not tested.
+
 ## Failure messages are part of the deliverable
 
 A CI failure is read by someone who did not write the workflow, usually in a

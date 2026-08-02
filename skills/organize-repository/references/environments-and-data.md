@@ -107,6 +107,14 @@ Then, on an empty database:
   without a migration, or a migration with no schema change. This drift check is
   the highest-value database check in CI and almost nobody has it.
 
+Replaying the migration history needs a second, throwaway **shadow database** —
+create it alongside the first. Migration CLIs move this setting between releases
+(Prisma 7, for instance, dropped `--shadow-database-url` in favour of
+configuration, and renamed `--to-schema-datamodel` to `--to-schema`), so verify
+the exact flags against the version in the repo's lockfile rather than from
+memory, and make the step distinguish a broken command from real drift — see
+`cicd.md`.
+
 **2. A preview deployment with real data** — needs a real server. Options, in
 order of preference:
 
