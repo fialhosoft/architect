@@ -47,3 +47,11 @@ First release.
   is not cosmetic — deploy integrations refuse to build a commit they cannot
   attribute to an account, and correcting it costs an authorship rewrite and a
   force-push.
+
+## 0.5.0
+
+- Project-skills reference: a merge conflict resolution is a hypothesis, not a
+  fact, until the build or typecheck confirms it. Seen live reconciling a
+  branch: both sides of an import conflict looked individually consistent, and
+  both were wrong for the installed package version — the fix combined pieces
+  of each, findable only by running tsc, not by re-reading the diff.

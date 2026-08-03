@@ -171,6 +171,30 @@ ignore it.
 repos where the platform cannot enforce protection server-side. It is the only
 enforcement that exists there, so make it match the intended flow exactly.
 
+## Resolving a merge conflict is a claim — verify it
+
+Picking a side of a conflict (or hand-merging both) is a guess about which
+version is correct until the build proves it. Two versions of the same import
+or config can each look self-consistent in isolation and still both be wrong for
+the dependency version actually installed.
+
+```
+<<<<<<< ours
+import * as FileSystem from 'expo-file-system/legacy';   // right path, wrong usage
+=======
+import { documentDirectory, ... } from 'expo-file-system'; // right usage, wrong path
+>>>>>>> theirs
+```
+
+Neither side alone was correct: the package's current version moved these
+named exports to a `/legacy` subpath. The fix combined both — the path from one
+side, the import style from the other — and it was only findable by running the
+type checker, not by reading either side more carefully.
+
+After resolving **any** conflict in a compiled or typed language, run the
+build/typecheck before moving on, even when the resolution looked obvious. Treat
+"I resolved the conflict" as a hypothesis and the compiler as the test of it.
+
 ## Commit as the repository, not as the session
 
 Use the identity the repository is already configured with:
