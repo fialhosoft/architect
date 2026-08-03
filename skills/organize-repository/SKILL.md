@@ -166,25 +166,43 @@ exist is worse than no workflow.
 
 ### Record what you did
 
-Write `.architect.json` at the repo root. This is what makes a second run
-idempotent — it tells you what is yours, what is theirs, and what decisions were
-already made so you do not re-ask them.
+Write `.architect.json` at the repo root. It does two jobs.
 
-```json
+It makes a second run idempotent — what is yours, what is theirs, which decisions
+were already made so you do not re-ask them. And it is **the harness config**: the
+skills, hooks and gate scripts all read it, so a renamed path or command is
+changed in one place instead of chased through four.
+
+```jsonc
 {
-  "architectVersion": "0.1.0",
-  "lastRun": "2026-08-02",
+  "architectVersion": "0.6.0",
+  "lastRun": "2026-08-03",
+
+  "verify": "npm run verify",
+  "productionBranch": "main",
+  "specs": { "dir": "docs/specs", "archive": "docs/specs/archive" },
+  "tests": { "globs": ["**/*.test.ts"] },
+  "tiers": {
+    "3": { "paths": ["prisma/schema.prisma", "src/auth/**", ".github/workflows/**"] },
+    "2": { "paths": ["src/**"], "minFilesChanged": 3 }
+  },
+
   "decisions": {
     "branchingModel": "trunk-with-preview",
     "language": "en",
     "versioning": "changesets",
     "database": { "provider": "neon", "isolation": "branch-per-pr" }
   },
-  "stagesApplied": ["A", "B", "C", "D"],
+  "stagesApplied": ["I", "A", "B", "J", "C", "K", "D"],
   "stagesDeclined": ["F"],
   "manualSetupPending": ["NEON_API_KEY", "VERCEL_TOKEN"]
 }
 ```
+
+Every value must be real. A `verify` naming a script that does not exist, or a
+`tests.globs` matching nothing, turns every downstream gate into a broken gate —
+and a broken gate reports a failure that does not exist, which sends someone to
+fix a problem they do not have. Run each one before writing the file.
 
 On a later run, read this file first. Report what changed since, and propose
 only the delta. **Never regenerate a file the human has since edited** — diff it,

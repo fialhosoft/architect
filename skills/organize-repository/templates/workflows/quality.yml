@@ -46,6 +46,16 @@ jobs:
       - name: Production build
         run: {{BUILD_COMMAND}}
 
+      # Include only when stage K was applied. Every acceptance criterion in a
+      # live spec must be named by a test, and every id named by a test must
+      # still exist in a spec. The second direction is what catches a criterion
+      # dropped mid-implementation while its test stayed green.
+      #
+      # It lives HERE, in the shared job, rather than in the PR pipeline only —
+      # a release must not be able to ship criteria nobody proved.
+      - name: Traceability
+        run: node scripts/trace-check.mjs
+
   # Include this job only when the project has a database with a migration
   # history. Delete it otherwise — an empty job that always passes trains
   # people to ignore the check list.
