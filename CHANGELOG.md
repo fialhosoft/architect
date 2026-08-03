@@ -48,6 +48,51 @@ First release.
   attribute to an account, and correcting it costs an authorship rewrite and a
   force-push.
 
+## 0.6.0
+
+The plugin set up the repository but not the work done inside it. A repo could
+score well on every axis and still have an agent implement the wrong thing
+perfectly, because nothing wrote down what was agreed. Four additions close that.
+
+- **Stage I — constitution.** `docs/constitution.md`: intent, the worst outcome,
+  and three to seven articles derived from the audit axes, with an amendment log
+  so a deliberately relaxed rule is not read as a mistake by the next agent.
+  Without a written objective an agent can only comply — there is nothing to
+  weigh a request against.
+- **A disagreement protocol in `AGENTS.md`.** Seven concrete triggers and a
+  three-sentence script that ends in compliance. "Be critical" is not actionable
+  at a decision point and produces an agent that either ignores it or objects to
+  everything.
+- **Stage J — the spec loop**, as plugin skills (`/spec`, `/plan`, `/implement`)
+  reading each repo's bindings from `.architect.json`. EARS acceptance criteria
+  under permanent ids, a constitution gate with an exception log, tasks that each
+  carry the command proving them. Tiered by blast radius: tier 0 and 1 produce no
+  document at all.
+- **Stage K — the drift gates.** `trace-check.mjs` ties criteria to tests in both
+  directions; the backward pass catches a criterion dropped mid-implementation
+  whose test stayed green. `spec-freshness.mjs` catches code moving behind a
+  shipped spec's back. Spec drift is invisible to every existing tool and is the
+  named reason this practice degrades after a few months.
+- **Stage L — enforcement hooks.** Instructions are a weighted input to a
+  sampler and stop working exactly when it matters most. Hooks are run by the
+  harness: `PreToolUse(Bash)` parses the real command, so `git push origin
+  HEAD:main` is caught where a deny pattern misses it; `PreToolUse(Edit)` refuses
+  tier-3 paths without an approved plan; `Stop` refuses to end a turn on
+  unverified work — the only guard protecting a *report* rather than an action.
+  Node rather than bash+jq, because a guard absent on Windows while everyone
+  believes it is running is worse than none.
+- **`spec-reviewer` subagent**: fresh context, read-only, holding the spec. Asks
+  which criteria are actually satisfied and what is in the diff no criterion
+  asked for — the scope-creep question nothing else in the pipeline asks.
+- **Audit axes 10 and 11**: specification traceability, with staleness as a
+  measured count rather than an impression; and agent enforcement, scored on
+  whether guards have been observed to refuse anything.
+- **The script-injection rule now separates the fields.** `.number`, `.id` and
+  `.sha` cannot carry shell metacharacters; reporting them next to a real finding
+  teaches readers the check cries wolf, and the genuine hit goes out with it.
+- `.architect.json` is now the harness config the skills, hooks and gates all
+  read, rather than only a record of what was done.
+
 ## 0.5.0
 
 - Project-skills reference: a merge conflict resolution is a hypothesis, not a

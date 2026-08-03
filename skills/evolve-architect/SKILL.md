@@ -31,10 +31,16 @@ local — a plugin bloated with situational advice makes every future setup wors
 ```
 skills/organize-repository/SKILL.md              the phases and principles
 skills/organize-repository/references/audit.md   what to look for
-    git-flow.md · environments-and-data.md · cicd.md
+    constitution.md · git-flow.md · environments-and-data.md · cicd.md
     versioning.md · testing.md · project-skills.md
+    spec-driven.md      the work loop and the drift gates
+    enforcement.md      hooks, and the rules they must obey
 skills/organize-repository/templates/            the generated files
+    hooks/ · scripts/ · workflows/ · project-skills/
+skills/write-spec · plan-implementation · implement-spec
+    the work loop itself, and the spec/plan/tasks templates
 skills/record-learning/SKILL.md                  the ladder itself
+docs/constitution.md                             this plugin's own articles
 ```
 
 Rules of placement:
@@ -47,6 +53,14 @@ Rules of placement:
   out, not just the workaround.
 - A **change in judgement** (when to recommend what) → the reference's decision
   table, including the cost of the option you now recommend against.
+- A **rule an agent keeps violating under pressure** → a hook in
+  `templates/hooks/` *and* its CI counterpart, not another paragraph. Prose is
+  where a lesson goes when it cannot be executed, not where it goes first.
+
+**If the lesson is a gate, it does not ship until it has been seen to refuse
+something.** Write the input it must reject and run it. A gate you have only
+watched pass is a gate you have not tested — which is article 1 applied to your
+own contribution.
 
 Prefer editing an existing section to adding a new one. Two sections on the same
 subject will disagree within a few months.

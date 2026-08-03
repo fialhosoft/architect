@@ -142,7 +142,16 @@ The axis where mistakes are unrecoverable. Be thorough.
   grep -rn 'run:' -A20 .github/workflows/ | grep '\${{ *github\.event'
   ```
 
-  Score the axis no higher than 1 when this is present, whatever else is right.
+  **Then separate the hits, or the finding gets dismissed.** The dangerous
+  fields are the ones a human types: `title`, `body`, `head.ref` (branch name),
+  `*.login`, `*.name`, comment and label text. Fields GitHub generates —
+  `.number`, `.id`, `.sha` — cannot carry shell metacharacters and are not
+  findings. Reporting `github.event.pull_request.number` as a remote-execution
+  risk alongside a genuine one teaches the reader that this check cries wolf,
+  and the real hit goes out with it.
+
+  Score the axis no higher than 1 when an attacker-controllable field is
+  present, whatever else is right.
 - Are third-party actions pinned? Unpinned `@main` on an action with repo secrets
   is a supply-chain finding.
 - Does any job verify the deploy *worked* — a smoke test against the deployed
@@ -191,6 +200,57 @@ The axis where mistakes are unrecoverable. Be thorough.
     migrations. Migrations need a direct connection.
   - **Dependabot PRs**: run with a separate secret vault. Secrets from Actions
     arrive empty, so any workflow needing them must skip those PRs explicitly.
+
+## Axis 10 — Specification and traceability
+
+Whether the *intent* of a change survives the change.
+
+- **Is the project's intent written down anywhere**, or does it live in one
+  person's head? No `docs/constitution.md` or equivalent is a 0 — there is
+  nothing an agent can weigh a request against, so it can only comply.
+- Do changes of any size get a written agreement before code? Sample the last ten
+  merged PRs: how many describe what was agreed, versus only what was done?
+- Are acceptance criteria **traceable to tests**, and is the link enforced? Prose
+  requirements no test references are a 1 however well written.
+- **Staleness, measured.** For each spec claiming to describe current behaviour,
+  compare its last commit date against the last commit to the paths it covers:
+
+  ```bash
+  git log -1 --format=%cd --date=short -- docs/specs/007-upload/
+  git log -1 --format=%cd --date=short -- src/upload/
+  ```
+
+  The count of specs whose code has moved without them **is** the drift,
+  quantified. Report the number. It is the most predictive single figure in this
+  axis, and a repo with forty stale specs scores worse than one with none —
+  agents read stale specs as current truth.
+- Is there ceremony proportionality, or does every change get the same treatment?
+  A repo where a typo needs a spec has already lost; check whether the process is
+  being followed or worked around.
+
+## Axis 11 — Agent enforcement
+
+Whether the harness *stops* a wrong action or only advises against it. This is
+the axis that separates instructions from a harness.
+
+- Are there hooks (`.claude/settings.json` `hooks`, or the equivalent), or is
+  every rule prose in an instructions file?
+- **Does each hook have a CI counterpart?** A hook protects one tool on one
+  machine. If the only thing preventing a push to the default branch is a local
+  hook, the rule does not exist for anyone else — score 1.
+- Is there a verification gate before an agent can report work as done, or is
+  "it's done" an unchecked claim?
+- Are permissions calibrated by consequence, or copied from a template? A
+  `deny` list that does not match the branching model is decoration.
+- Test the guards rather than reading them. A guard nobody has seen refuse
+  anything is a guard that has not been shown to work:
+
+  ```bash
+  echo '{"tool_name":"Bash","tool_input":{"command":"git push --force origin main"}}' \
+    | node .claude/hooks/guard-bash.mjs
+  ```
+
+Score 3 only where the mechanism is executable and has been observed to refuse.
 
 ## Output format
 

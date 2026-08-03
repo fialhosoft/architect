@@ -1,0 +1,36 @@
+{
+  "_comment": [
+    "The plugin's own harness config. It has no application code and no test",
+    "suite, so the gates that need one are deliberately absent rather than",
+    "configured to point at nothing — a gate that cannot run is worse than no",
+    "gate (article 3). What this repo ships IS the templates, and they are",
+    "verified by running them against a fixture before release."
+  ],
+  "architectVersion": "0.6.0",
+  "lastRun": "2026-08-03",
+
+  "verify": "node scripts/verify-templates.mjs",
+  "productionBranch": "main",
+  "specs": { "dir": "docs/specs", "archive": "docs/specs/archive" },
+
+  "tiers": {
+    "3": {
+      "paths": [
+        "skills/organize-repository/templates/hooks/**",
+        "skills/organize-repository/templates/scripts/**",
+        "skills/organize-repository/templates/workflows/**",
+        ".claude-plugin/**"
+      ]
+    },
+    "2": { "paths": ["skills/**", "agents/**", "commands/**"], "minFilesChanged": 3 }
+  },
+
+  "decisions": {
+    "branchingModel": "trunk-with-pr",
+    "language": "en",
+    "versioning": "manual-changelog"
+  },
+  "stagesApplied": ["I"],
+  "stagesDeclined": [],
+  "manualSetupPending": []
+}

@@ -12,7 +12,7 @@ findings; the main agent decides and acts.
 ## Method
 
 Follow the rubric in the `organize-repository` skill's `references/audit.md`.
-Score each of the nine axes 0–3 with concrete evidence.
+Score each of the eleven axes 0–3 with concrete evidence.
 
 Establish ground truth before forming opinions:
 
@@ -44,6 +44,13 @@ configuration.
 - **Do not manufacture findings.** If an axis is genuinely in good shape, say so
   in one line and move on. Padding the report makes the real findings harder to
   see.
+
+- **Measure, do not characterize.** Where the rubric asks for a count — stale
+  specs, criteria with no test, direct commits to the default branch — produce
+  the number. "Some specs look outdated" is an impression; "6 of 11 specs
+  describe code that has moved since" is a finding someone can act on.
+- **Test a guard rather than reading it.** A hook or check nobody has seen refuse
+  anything has not been shown to work. Feed it the input it must reject.
 
 ## Priorities
 

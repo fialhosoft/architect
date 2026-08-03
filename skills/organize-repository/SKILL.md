@@ -51,7 +51,7 @@ conflicts with what the repo already does, raise it — do not silently comply.
 
 Read `references/audit.md` for the full rubric and the commands per ecosystem.
 
-Produce a scorecard across nine axes, each scored 0–3, each with the concrete
+Produce a scorecard across eleven axes, each scored 0–3, each with the concrete
 evidence you found and the cost of fixing it:
 
 | # | Axis | The question it answers |
@@ -65,6 +65,8 @@ evidence you found and the cost of fixing it:
 | 7 | Versioning & release | Can you tell what is deployed, and roll back |
 | 8 | Testing | Does behaviour have coverage, and is it enforced |
 | 9 | Backend & integrations | External services, secrets, failure modes |
+| 10 | Specification & traceability | Does the intent of a change survive the change |
+| 11 | Agent enforcement | Does the harness stop a wrong action, or only advise |
 
 Two rules for this phase:
 

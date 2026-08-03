@@ -1,15 +1,15 @@
 # architect
 
-A Claude Code plugin that acts as a **repository organization consultant**.
+A Claude Code plugin that builds the **harness** you develop in.
 
 Point it at any repository — greenfield, legacy, or half-configured — and it
-audits what is there, decides what is missing, and sets up the branching model,
-environments, per-branch database isolation, CI/CD, versioning, testing and
-agent instructions that make AI-assisted development reliable.
+audits what is there, decides what is missing, and sets up the intent, branching,
+environments, database isolation, CI/CD, versioning, testing, spec loop and
+enforcement that make AI-assisted development reliable.
 
 It does not write your application. It builds the environment your application
-gets developed in — including the project-specific skills the *next* agent will
-follow.
+gets developed in — including the skills and guards the *next* agent will work
+under.
 
 ## Install
 
@@ -26,28 +26,69 @@ Update later with `/plugin marketplace update fialhosoft`.
 | ------- | ---- |
 | `/audit` | Read-only health check against the rubric. Changes nothing. |
 | `/organize` | The full engagement: audit → decide → plan → apply → verify. |
+| `/spec` | Agree what a change must do, before any code. |
+| `/plan` | Turn the spec into an approach, a constitution check and ordered tasks. |
+| `/implement` | Execute the plan one task at a time, verifying each. |
 
-The skills also trigger on their own — asking "set up CI for this", "protect
-main", "this repo is a mess", or "every project should have this" reaches the
-right one without the slash command.
+The skills also trigger on their own — "set up CI for this", "protect main",
+"this repo is a mess", "I want to add a feature", "every project should have
+this" — without the slash command.
 
-## What it sets up
+## The four layers
 
-- **Agent instructions** — `AGENTS.md` as the vendor-neutral source of truth,
-  plus project-specific skills (`develop-feature`, `fix-bug`,
-  `open-pull-request`, `testing`, `database-migration`, `diagnose-deploy`) and a
-  read-only reviewer subagent.
-- **Git flow** — a branching model chosen with you, branch protection where the
-  platform allows it and honest fallbacks where it does not, PR template.
-- **Environments and data** — an isolated database per pull request, migrations
-  applied to it, destroyed on close. Neon, Supabase, PlanetScale, generic
-  Postgres/MySQL in containers, or none.
-- **CI/CD** — one reusable quality workflow shared by the PR and release paths,
-  so production is never held to a weaker bar than a pull request.
-- **Versioning** — changesets or release-please, changelog, tags, GitHub
-  Releases, and a gate requiring a version note on every PR.
-- **Testing** — a single `verify` command matching CI exactly, and the rule that
-  behaviour changes ship with tests.
+`/organize` installs all of them; you can strike any stage.
+
+**0 · Intent** — `docs/constitution.md`: what the project is for, the worst
+outcome, and three to seven articles derived from the audit. Without a written
+objective an agent can only comply — there is no standard to weigh a request
+against. This is what makes "tell me when I'm wrong" mean something.
+
+**1 · Repository** — branching model chosen with you, protection where the
+platform allows it and honest fallbacks where it does not, an isolated database
+per pull request destroyed on close, one reusable quality workflow shared by the
+PR and release paths, versioning and changelog, and a single `verify` command
+matching CI exactly.
+
+**2 · Work** — the loop per change, sized by blast radius:
+
+| Tier | Trigger | Artifacts |
+| ---- | ------- | --------- |
+| 0 | typo, dep bump, one file | none |
+| 1 | one behaviour change | ac ids in the test names |
+| 2 | new capability | `spec.md` + `tasks.md` |
+| 3 | schema, auth, money, contracts, workflows | full set + rollback + human approval |
+
+The tier is computed from paths and diff shape in `.architect.json`. An agent may
+raise it; it may never lower it. Tiering is the part most spec tooling gets
+wrong — a six-command ritual for a typo is why teams abandon the practice after a
+month.
+
+**3 · Enforcement** — hooks that refuse rather than advise: force pushes and
+commits on the production branch, edits to tier-3 paths with no approved plan,
+and a `Stop` gate that will not let the turn end on unverified work. Each one
+bounded, each one with a CI counterpart, each one failing open when it cannot
+read its own rules.
+
+## The drift gate
+
+The reason spec-driven development degrades: specs and code diverge, invisibly.
+No linter flags it, no CI job flags it, and the repo ships describing a system
+that no longer exists — which agents then read as current truth.
+
+Two scripts close it. Every acceptance criterion carries a permanent id, and the
+test that proves it names that id:
+
+```ts
+it('AC-003: retries twice on 5xx, then surfaces a retryable error', () => { … })
+```
+
+`trace-check` fails the PR when a criterion has no test — **and** when a test
+names an id no spec declares, which is how a criterion dropped mid-implementation
+gets caught. `spec-freshness` fails when a shipped tier-3 spec owns files the PR
+changes and was not updated with them.
+
+So the spec is never the source of truth. The code is, the test is the enforcer,
+and these are the rope between them.
 
 ## The principles it works from
 
@@ -55,16 +96,17 @@ right one without the slash command.
    becomes a check, not a paragraph asking people to be careful.
 2. **Prove the dangerous thing.** "The preview uses the preview database" is
    asserted by a test that fails the PR — not stated in a doc.
-3. **Every generated file carries its own why.** A rule without a reason gets
+3. **A gate must distinguish its own breakage from a real failure.** Exit 1 for
+   "the repo is wrong", exit 2 for "the check could not run".
+4. **Ceremony scales with blast radius, and with nothing else.**
+5. **Every generated file carries its own why.** A rule without a reason gets
    deleted by the first person who finds it inconvenient.
-4. **Additive and reversible.** Stages land independently; nothing is rewritten
-   wholesale.
-5. **Never touch production data or the default branch.** It works on a branch
+6. **Additive and reversible.** Stages land independently.
+7. **Never touch production data or the default branch.** It works on a branch
    and opens a PR; you merge.
-6. **Never invent a secret.** It produces the checklist of what only you can
-   configure, then verifies it.
-7. **The repo's existing conventions win.** English is the default only where no
-   convention exists.
+8. **Never invent a secret,** and never report a gate as configured when the
+   platform refused it.
+9. **The repo's existing conventions win.**
 
 ## The learning loop
 
@@ -85,12 +127,20 @@ become checks leave the text.
 
 ```
 skills/
-  organize-repository/     the consultant: SKILL.md + references/ + templates/
-  record-learning/         the four-rung ladder
-  evolve-architect/        contribute a structural lesson back here
-agents/auditor.md          read-only audit subagent
-commands/                  /organize · /audit
+  organize-repository/   the consultant: SKILL.md + references/ + templates/
+  write-spec/            agree what a change must do
+  plan-implementation/   approach, constitution gate, tasks
+  implement-spec/        execute one task at a time
+  record-learning/       the four-rung ladder
+  evolve-architect/      contribute a structural lesson back here
+agents/
+  auditor.md             read-only scorecard across eleven axes
+  spec-reviewer.md       fresh-context review against the spec
+commands/                /audit · /organize · /spec · /plan · /implement
+docs/constitution.md     this plugin's own — it follows its advice
 ```
 
 Templates are starting points, never answers — every one is adapted to the
 target repository's real paths, commands and constraints before it is written.
+`node scripts/verify-templates.mjs` checks that everything shipped here would be
+valid where it lands.
