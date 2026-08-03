@@ -106,9 +106,16 @@ scatter the literal through the code.
 ## Workflow
 
 ```
-create a branch  ->  implement  ->  verify  ->  changeset  ->  commit  ->  pull request
-                                                                     ->  YOU merge
+tier 0  →  just do it
+tier 1  →  branch → implement → verify → changeset → commit → PR
+tier 2  →  /spec → /plan → branch → /implement → verify → changeset → commit → PR
+tier 3  →  /spec → /plan → HUMAN APPROVES → /implement → … → PR
+                                                            →  YOU merge
 ```
+
+The tier is computed from the paths a change touches, in `.architect.json`. An
+agent may raise its own tier; it may never lower one. Tier 3 here is
+{{schema, migrations, auth, money path, workflows}}.
 
 1. **Every change needs a {{changeset/conventional commit}}.** CI fails without it.
 2. **Every behaviour change needs a test.** A bug fixed without a regression test
@@ -135,10 +142,15 @@ create a branch  ->  implement  ->  verify  ->  changeset  ->  commit  ->  pull 
 
 ## Skills
 
-<!-- Explicit paths so any agent finds them, not only ones that auto-load. -->
+<!-- Explicit paths so any agent finds them, not only ones that auto-load. The
+     first three ship with the architect plugin, not with this repo — they read
+     .architect.json for this project's tiers, paths and verify command. -->
 
 | Skill | Use when |
 | ----- | -------- |
+| `write-spec` (`/spec`) | agreeing what a tier ≥ 2 change must do |
+| `plan-implementation` (`/plan`) | turning an agreed spec into an approach and tasks |
+| `implement-spec` (`/implement`) | executing an approved plan |
 | [`develop-feature`](.claude/skills/develop-feature/SKILL.md) | implementing anything |
 | [`fix-bug`](.claude/skills/fix-bug/SKILL.md) | something is broken |
 | [`open-pull-request`](.claude/skills/open-pull-request/SKILL.md) | ready to submit |
