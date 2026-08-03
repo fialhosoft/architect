@@ -214,13 +214,28 @@ show them, and ask.
 
 1. Run the repo's own verification command locally (`npm run verify` or whatever
    you established). It must pass before you commit.
-2. Push and open a PR. Watch the checks you just created:
+2. **Watch every gate you built refuse something.** A gate you have only seen
+   pass is a gate you have not tested — and one that silently never fires is
+   worse than none, because everyone believes they are covered. For each stage
+   applied, produce the input it must reject:
+
+   ```bash
+   node scripts/trace-check.mjs        # then delete a test's ac id and re-run
+   echo '{"tool_name":"Bash","tool_input":{"command":"git push --force origin main"}}' \
+     | node .claude/hooks/guard-bash.mjs          # expect a deny
+   echo '{"tool_name":"Bash","tool_input":{"command":"npm test"}}' \
+     | node .claude/hooks/guard-bash.mjs          # expect silence — false
+                                                  # positives get guards deleted
+   ```
+
+   Restore whatever you broke to prove it. Report which gates you saw refuse.
+3. Push and open a PR. Watch the checks you just created:
    ```bash
    gh pr checks --watch
    ```
    If the CI you built does not pass, **fix it before handing off**. Shipping a
    red pipeline as "done" is the single worst outcome of this skill.
-3. Some stages cannot go green until the human adds secrets. Say exactly which
+4. Some stages cannot go green until the human adds secrets. Say exactly which
    checks are expected to fail for that reason, and which are genuine failures.
 
 Then produce the handoff:
