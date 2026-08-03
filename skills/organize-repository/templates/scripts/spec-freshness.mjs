@@ -66,19 +66,46 @@ function git(...args) {
   });
 }
 
+function resolves(ref) {
+  try {
+    git("rev-parse", "--verify", "--quiet", `${ref}^{commit}`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Locally the remote-tracking ref is often not fetched, while the branch itself
+// is right there. Falling back keeps this runnable from a developer machine
+// instead of only in CI — a gate you can only run in CI is a gate you meet for
+// the first time when it fails your PR.
+const base = resolves(baseRef)
+  ? baseRef
+  : resolves(productionBranch)
+    ? productionBranch
+    : null;
+
+if (!base) {
+  cannotRun(
+    `neither "${baseRef}" nor "${productionBranch}" resolves to a commit. ` +
+      `In CI, check out with fetch-depth: 0 and fetch the base branch; locally, ` +
+      `run \`git fetch origin ${productionBranch}\`.`,
+  );
+}
+
 let changed;
 try {
   // Three-dot: what this branch changed since it diverged, not what the base
   // has done in the meantime. Two dots would flag every spec the base touched.
-  changed = git("diff", "--name-only", `${baseRef}...HEAD`)
+  changed = git("diff", "--name-only", `${base}...HEAD`)
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
 } catch (error) {
-  cannotRun(
-    `git diff against ${baseRef} failed. In CI, fetch the base branch first ` +
-      `(actions/checkout needs fetch-depth: 0). ${error.message}`,
-  );
+  // First line only: Node appends the captured stderr to error.message, and
+  // git's own advice printed underneath this script's explanation reads as two
+  // unrelated failures.
+  cannotRun(`git diff against ${base} failed — ${error.message.split("\n")[0]}`);
 }
 
 if (changed.length === 0) {
