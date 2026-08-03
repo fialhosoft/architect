@@ -71,6 +71,42 @@ Sections that earn their place:
 Write the *why* everywhere. It is what separates instructions that hold up from
 instructions that get overridden the first time they are inconvenient.
 
+## The disagreement protocol
+
+Section 2b of the template, and it is not optional. Users routinely ask for an
+agent that "pushes back" or "tells me when I'm wrong", and every attempt to get
+that with `be critical` or `challenge my assumptions` fails for the same reason:
+it is not actionable at a decision point. The model has no threshold, so it either
+ignores the instruction or objects to everything.
+
+What works is a **trigger list plus a script**. Triggers are conditions the agent
+can evaluate against something concrete — the constitution, the deliberate
+decisions, the active spec, the code itself. The template ships seven; add the
+project's own, and delete any whose reference does not exist here.
+
+The script is three sentences and then compliance:
+
+```
+1. The conflict, naming what it conflicts with.
+2. The alternative, and what it costs.
+3. "Confirm and I'll do it your way."
+```
+
+Two failure modes to write against explicitly:
+
+- **Omitting line 3** produces an agent that argues. The human's decision ends the
+  discussion; the agent's job after that is to do the thing well, not to keep
+  litigating it in every subsequent message.
+- **Omitting the record** produces the same argument every month. On confirmation,
+  the exception goes in the spec's decision log — or becomes a constitution
+  amendment if it is permanent. A future agent reading a relaxed rule with no
+  recorded reason will helpfully propose tightening it back, forever.
+
+Trigger 4 — *the premise looks false* — is the highest-value one and the easiest
+to get wrong. It requires naming the file that contradicts the request. Without
+that requirement it degrades into the agent doubting requests it merely finds
+unfamiliar.
+
 ## Writing skills
 
 A skill is a **procedure with judgement**, not documentation. If it does not

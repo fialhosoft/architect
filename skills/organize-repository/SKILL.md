@@ -108,21 +108,32 @@ ask which versioning tool to use — ask whether to keep it.
 Present ordered stages. Each stage: what it adds, why, what it depends on, and
 what the human must configure for it to work.
 
-Typical ordering — earlier stages must not depend on later ones:
+Typical ordering — earlier stages must not depend on later ones. **The letters
+are stable identifiers, not a sequence**; the list below is in execution order,
+so that `.architect.json` records stay comparable across plugin versions.
 
 ```
-A. Agent instructions + project skills   (no infrastructure needed)
+I. Constitution — what the project is for, and its non-negotiables
+A. Agent instructions + project skills    (link to I; no infrastructure needed)
 B. Testing baseline + single verify command
+J. Spec-driven work loop + tiering        (the artifacts the next agent produces)
 C. Quality workflow (reusable) + PR gate
+K. Traceability + drift gates             (needs B and C)
 D. Branch model + protection + PR template
 E. Versioning + changelog + release automation
+L. Agent-side enforcement — hooks         (needs J, K and D to have something to guard)
 F. Environments + per-branch database isolation
 G. Deploy pipeline + smoke tests
 H. Learning loop wiring
 ```
 
-Let the human strike stages. A repo that only gets A–C is still much better off
-than one that got an ambitious plan nobody approved.
+Let the human strike stages. A repo that only gets I, A and B is still much
+better off than one that got an ambitious plan nobody approved.
+
+**I, A, B and J are the floor.** They need no infrastructure, no secrets and no
+platform features, so they apply to every repository including the ones where
+protection and preview environments are unavailable. If the human only has
+appetite for one thing, it is these.
 
 ## Phase 4 — Apply
 
@@ -137,11 +148,14 @@ Consult the reference for each stage as you reach it — do not preload them all
 
 | Stage | Reference |
 |-------|-----------|
+| I | `references/constitution.md` |
 | A | `references/project-skills.md` |
 | B | `references/testing.md` |
+| J, K | `references/spec-driven.md` |
 | C, G | `references/cicd.md` |
 | D | `references/git-flow.md` |
 | E | `references/versioning.md` |
+| L | `references/enforcement.md` |
 | F | `references/environments-and-data.md` |
 | H | the `record-learning` skill |
 
