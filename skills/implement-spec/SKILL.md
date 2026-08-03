@@ -119,7 +119,9 @@ diff shares every assumption that produced it.
 
 Follow the repo's `open-pull-request` skill. The PR body must carry:
 
-- `Spec: docs/specs/007-upload-limits` — the freshness gate reads this trailer
+- `Spec: docs/specs/007-upload-limits` — for the human reviewer and the history.
+  The freshness gate does not read it; it matches the diff against each spec's
+  `owns:` globs, so a missing trailer weakens review, not enforcement.
 - the acceptance criteria, each with the test that proves it
 - the exception log from the plan, if there is one, so it is visible at review
 - what was deliberately left out

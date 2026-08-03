@@ -3,9 +3,26 @@ TEMPLATE — keep only items specific to THIS repository's real failure modes.
 A checklist nobody can fail teaches people to tick boxes without reading.
 -->
 
+Spec: <!-- docs/specs/NNN-slug, or "tier 0/1 — no spec" -->
+
 ## What changes
 
 <!-- One or two sentences, from the point of view of whoever uses this. -->
+
+## Acceptance criteria
+
+<!-- Delete for tier 0 and 1. One row per criterion, each with the test that
+     proves it. If a row has no test, CI will say so — fill it in here first,
+     while it is still cheap to notice. -->
+
+| Criterion | Proven by |
+| --------- | --------- |
+| AC-001 | `{{path/to.test.ts}}` |
+
+## Out of scope / deliberately not done
+
+<!-- What a reviewer might expect and will not find. Carried from the spec, plus
+     anything noticed and left alone during implementation. -->
 
 ## How to validate
 
@@ -15,6 +32,8 @@ A checklist nobody can fail teaches people to tick boxes without reading.
 
 - [ ] `{{VERIFY_COMMAND}}` passes locally
 - [ ] New or changed behaviour has a test (a fixed bug has a regression test)
+- [ ] If there is a spec, it still describes what this branch actually does
+- [ ] Any exception taken to a constitution article is recorded in the plan
 - [ ] There is a {{changeset/conventional commit}} describing the change
 - [ ] If I changed the schema, the migration is additive
 - [ ] If I added an environment variable, it is set in every environment that
