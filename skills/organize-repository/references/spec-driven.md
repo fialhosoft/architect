@@ -194,6 +194,29 @@ docs/specs/007-upload-limits/spec.md
   or delete the criterion if it is no longer agreed.
 ```
 
+## Several agents at once
+
+Running two or three agents in parallel worktrees is normal now, and it breaks
+this system in exactly two places. Both are handled, but say so in the handoff —
+otherwise the first collision looks like a bug in the harness.
+
+**What is already safe.** `.claude/.architect-state.json` and the event ledger
+are gitignored, so each worktree gets its own and the `Stop` gate in one does not
+see the other's edits. Committed specs are visible everywhere through git.
+
+**Spec ids.** An agent that numbers from the specs directory will take an id
+another agent already took on an unmerged branch. `write-spec` allocates from
+`git log --all` instead, and commits the directory before writing the body.
+
+**Overlapping `owns:`.** Two live specs claiming the same paths means two
+agreements about one behaviour, and `spec-freshness` cannot say which a change
+belongs to. `trace-check` fails on it.
+
+What is *not* solved: two agents editing the same file. That is a merge conflict
+and git already has an answer. Do not build a lock — read
+`project-skills.md` on why a resolution is a hypothesis until the compiler
+agrees with it.
+
 ## Archive on merge — the thing that decides whether this survives
 
 When a spec ships, move it to `{{specs.archive}}/` and fold the part that is still

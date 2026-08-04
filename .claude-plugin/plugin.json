@@ -1,6 +1,6 @@
 {
   "name": "architect",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Builds the harness you develop in: audits any repo and sets up intent, branching, environments, database isolation, CI/CD, versioning, testing, a tiered spec-driven work loop and the hooks that enforce it.",
   "author": {
     "name": "fialhosoft"

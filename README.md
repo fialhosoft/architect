@@ -29,6 +29,7 @@ Update later with `/plugin marketplace update fialhosoft`.
 | `/spec` | Agree what a change must do, before any code. |
 | `/plan` | Turn the spec into an approach, a constitution check and ordered tasks. |
 | `/implement` | Execute the plan one task at a time, verifying each. |
+| `/report` | Is the harness working? Drift, change size, which guards never fire. |
 
 The skills also trigger on their own — "set up CI for this", "protect main",
 "this repo is a mess", "I want to add a feature", "every project should have
@@ -90,6 +91,36 @@ changes and was not updated with them.
 So the spec is never the source of truth. The code is, the test is the enforcer,
 and these are the rope between them.
 
+## Any language
+
+One set of templates, not one per ecosystem. What varies — install, lint, test,
+build, the CI setup step, where tests live — is detected once from the manifest
+and written into `.architect.json`; templates read `{{commands.*}}`. Node,
+Python, Go, Rust, JVM, .NET, Ruby, PHP, Elixir, Dart and Swift are in the
+detection table, and a repo with no build and no tests (docs, infra, data) is a
+supported answer rather than a gap to scaffold over.
+
+Four parallel template trees would have quadrupled what an agent reads to set up
+one repository, and three of the four would have been stale within a year.
+
+The gate scripts stay Node whatever the project is: their logic is already
+language-agnostic, and every GitHub-hosted runner ships Node regardless of what
+the project is written in.
+
+## What it costs to have installed
+
+~1050 tokens resident per session — the descriptions of six skills, two
+subagents and six commands, which is what makes them findable. Everything else
+loads only when it fires: a reference is read at its stage, never preloaded, and
+the counts that would otherwise be estimated by reading files come from scripts
+instead.
+
+The plugin holds target repositories to the same standard. `context-budget.mjs`
+fails CI when what loads into every session in *your* repo crosses its ceiling,
+because instruction files only grow — each incident adds a paragraph and nothing
+removes one. At the ceiling, adding a rule means removing one, or promoting it
+to a check so it can leave the text entirely.
+
 ## The principles it works from
 
 1. **An executable gate beats a documented rule.** Anything a machine can check
@@ -136,11 +167,16 @@ skills/
 agents/
   auditor.md             read-only scorecard across eleven axes
   spec-reviewer.md       fresh-context review against the spec
-commands/                /audit · /organize · /spec · /plan · /implement
+commands/                /audit /organize /spec /plan /implement /report
+evals/run.mjs            25 cases proving each shipped gate refuses what it claims
 docs/constitution.md     this plugin's own — it follows its advice
 ```
 
 Templates are starting points, never answers — every one is adapted to the
 target repository's real paths, commands and constraints before it is written.
-`node scripts/verify-templates.mjs` checks that everything shipped here would be
-valid where it lands.
+
+`node scripts/verify.mjs` is this repository's own gate: every shipped file
+would be valid where it lands, and every gate refuses what it claims to. The
+second half exists because the rubric here scores a gate nobody has watched
+refuse anything as a 1, and holding other repositories to a standard this one
+did not meet was not defensible.

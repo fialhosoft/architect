@@ -116,7 +116,9 @@ function frontmatter(text) {
   const block = match[1];
   const status = block.match(/^status:\s*([\w-]+)/m)?.[1];
   const id = block.match(/^id:\s*(\S+)/m)?.[1];
-  return { status, id };
+  const ownsRaw = block.match(/^owns:\s*\[(.*?)\]/ms)?.[1] ?? "";
+  const owns = [...ownsRaw.matchAll(/["']([^"']+)["']/g)].map((m) => m[1]);
+  return { status, id, owns };
 }
 
 // ---------------------------------------------------------------- collect
@@ -130,6 +132,8 @@ if (!existsSync(specsDir)) {
 const declared = new Map();
 /** Every AC id that has ever existed, live or archived — for the backward pass. */
 const known = new Set();
+/** Path globs each live spec claims, for the overlap check. */
+const ownership = [];
 
 for (const file of walk(specsDir)) {
   if (!file.endsWith("spec.md")) continue;
@@ -146,8 +150,11 @@ for (const file of walk(specsDir)) {
   const ids = [...text.matchAll(/^\s*(AC-\d+)\b/gm)].map((m) => m[1]);
   for (const id of ids) known.add(id);
 
-  const { status } = frontmatter(text);
+  const { status, owns } = frontmatter(text);
   const archived = posix(file).startsWith(posix(archiveDir));
+  if (!archived && LIVE_STATUSES.has(status) && owns.length > 0) {
+    ownership.push({ file: posix(file), owns });
+  }
   if (!archived && LIVE_STATUSES.has(status)) {
     for (const id of ids) {
       if (declared.has(id) && declared.get(id) !== file) {
@@ -191,6 +198,28 @@ if (testFilesScanned === 0) {
 const unproven = [...declared.entries()].filter(([id]) => !referenced.has(id));
 const orphans = [...referenced.entries()].filter(([id]) => !known.has(id));
 
+// Two live specs claiming the same paths means two agreements about the same
+// behaviour, and spec-freshness cannot say which one a change belongs to. It
+// happens when two agents work in parallel, which is exactly when nobody is
+// watching for it.
+const overlaps = [];
+for (let i = 0; i < ownership.length; i++) {
+  for (let j = i + 1; j < ownership.length; j++) {
+    const shared = ownership[i].owns.filter((glob) => ownership[j].owns.includes(glob));
+    if (shared.length > 0) {
+      overlaps.push({ a: ownership[i].file, b: ownership[j].file, shared });
+    }
+  }
+}
+
+for (const { a, b, shared } of overlaps) {
+  console.error(
+    `::error file=${a}::claims the same path(s) as ${b}: ${shared.join(", ")}. ` +
+      `Two live specs owning one path means two agreements about the same ` +
+      `behaviour — split the ownership, or merge the specs.`,
+  );
+}
+
 for (const [id, specFile] of unproven) {
   console.error(
     `::error file=${posix(specFile)}::${id} has no test. Name it in a test:\n` +
@@ -207,10 +236,10 @@ for (const [id, files] of orphans) {
   );
 }
 
-if (unproven.length > 0 || orphans.length > 0) {
+if (unproven.length > 0 || orphans.length > 0 || overlaps.length > 0) {
   console.error(
     `\ntrace-check failed: ${unproven.length} unproven criteria, ` +
-      `${orphans.length} orphan references.`,
+      `${orphans.length} orphan references, ${overlaps.length} ownership overlaps.`,
   );
   process.exit(1);
 }

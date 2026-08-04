@@ -70,6 +70,11 @@ const AMBIENT = new Set([
   "GITHUB_ENV", "GITHUB_WORKSPACE", "GITHUB_EVENT_NAME", "GITHUB_RUN_ID",
   "RUNNER_OS", "VERCEL", "VERCEL_ENV", "VERCEL_URL", "AWS_REGION", "PYTHONPATH",
   "GOPATH", "RUST_LOG", "RAILS_ENV", "MIX_ENV", "DEBUG", "LOG_LEVEL", "VIRTUAL_ENV",
+  // The harness's own scripts and hooks read these. They are infrastructure,
+  // not application configuration, and flagging them would mean every repo that
+  // installs the gates starts with three findings it can do nothing about.
+  "CLAUDE_PROJECT_DIR", "CLAUDE_PLUGIN_ROOT", "BASE_REF",
+  "ARCHITECT_ALLOW_TIER3", "ARCHITECT_SKIP_STOP",
 ]);
 
 function cannotRun(message) {

@@ -59,6 +59,18 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
+      # Include with stage K. Shipped specs move out of the live directory here,
+      # on the one path every change passes through exactly once.
+      #
+      # Left to discipline this never happens, and the specs directory becomes
+      # historical documents the next agent reads as current truth — at which
+      # point the whole spec stage is worse than not having it.
+      #
+      # It runs BEFORE the version commit so the move lands in the same commit,
+      # rather than needing a second push past the branch ruleset.
+      - name: Archive shipped specs
+        run: node scripts/archive-specs.mjs
+
       - name: Apply changesets
         id: version
         run: |

@@ -6,12 +6,14 @@
     "gate (article 3). What this repo ships IS the templates, and they are",
     "verified by running them against a fixture before release."
   ],
-  "architectVersion": "0.6.0",
-  "lastRun": "2026-08-03",
+  "architectVersion": "0.7.0",
+  "lastRun": "2026-08-04",
 
-  "verify": "node scripts/verify-templates.mjs",
+  "ecosystem": { "kind": "node", "packageManager": "none" },
+  "commands": { "verify": "node scripts/verify.mjs" },
   "productionBranch": "main",
   "specs": { "dir": "docs/specs", "archive": "docs/specs/archive" },
+  "context": { "budgetTokens": 12000 },
 
   "tiers": {
     "3": {
@@ -19,6 +21,7 @@
         "skills/organize-repository/templates/hooks/**",
         "skills/organize-repository/templates/scripts/**",
         "skills/organize-repository/templates/workflows/**",
+        "evals/**",
         ".claude-plugin/**"
       ]
     },

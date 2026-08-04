@@ -74,7 +74,26 @@ someone will try to ship it.
 Copy `templates/spec.md`. Fill the sections that change a later decision and
 delete the ones that do not.
 
-Number the directory sequentially: `{{specs.dir}}/007-upload-limits/spec.md`.
+### Allocating the number
+
+Do **not** just look at the specs directory and add one. Another agent — in
+another worktree, on another branch — may have taken the next number without
+having merged yet, and two specs sharing an id makes `trace-check` unable to say
+which one an `AC-` belongs to.
+
+Take the highest id ever created on **any** branch, plus the working tree:
+
+```bash
+{ git log --all --diff-filter=A --name-only --format= -- docs/specs/ ;
+  ls -d docs/specs/*/ 2>/dev/null ; } \
+| grep -oE '[0-9]{3}' | sort -n | tail -1
+```
+
+Then commit the spec directory as soon as it exists, before writing the body.
+The residual race — two agents allocating in the same minute — closes only by
+one of them landing first.
+
+`{{specs.dir}}/008-upload-limits/spec.md`.
 
 ### Acceptance criteria — EARS, with stable ids
 

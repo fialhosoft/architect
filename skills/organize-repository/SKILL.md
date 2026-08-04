@@ -47,6 +47,28 @@ conflicts with what the repo already does, raise it — do not silently comply.
    layout: if the project already made a choice, follow it and record it. English
    is the default only where there is no established convention.
 
+## Cost discipline
+
+This skill runs long by nature. Four rules keep it from running expensively —
+they are not politeness, they change what you can still do at phase 5:
+
+1. **One reference at a time, when you reach its stage.** All eleven are ~22k
+   tokens. The stage table in phase 4 exists so you never hold more than one.
+2. **Delegate the audit's reading.** On a repo above roughly 200 files, run
+   phase 1 through the `auditor` subagent. It reads dozens of files and returns
+   a scorecard — the reading happens in its context, not yours, and you keep the
+   room for phases 3–5 where the decisions are.
+3. **Ask a script, not the filesystem.** Counts, drift, sizes and history come
+   from `harness-report.mjs`, `git log` and the gate scripts. Reading forty
+   files to estimate what one command reports exactly is the most common way
+   this skill runs out of context.
+4. **Do not re-read a reference you have already applied.** If you need it
+   again, you are redoing a stage — say so instead.
+
+The same discipline applies to what you *generate*: `context-budget.mjs` is
+installed in stage B precisely because instruction files grow forever, and every
+line you write into `AGENTS.md` is paid on every future session in that repo.
+
 ## Phase 1 — Audit
 
 Read `references/audit.md` for the full rubric and the commands per ecosystem.

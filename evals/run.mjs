@@ -1,0 +1,272 @@
+// The gates' own regression suite.
+//
+// Every gate in templates/scripts and templates/hooks is a claim: "this input is
+// refused". Until something feeds it that input, the claim is untested — and the
+// plugin's own rubric says a gate nobody has watched refuse anything scores 1.
+// This repository was applying that standard to other people's repositories and
+// not to itself.
+//
+// The fixture is built in code rather than committed as files: a committed
+// fixture drifts from what the scripts expect and nobody notices until the
+// suite is asserting something that stopped being true.
+//
+// Usage:  node evals/run.mjs [--keep]
+// Exit:   0 all cases behaved   1 a gate did not
+
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, cpSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+
+const TEMPLATES = "skills/organize-repository/templates";
+const keep = process.argv.includes("--keep");
+
+const root = mkdtempSync(join(tmpdir(), "architect-eval-"));
+
+// Cases mutate the fixture to create the condition they test. Without an
+// explicit restore between them, one case's `.architect.json` becomes the next
+// case's premise and the suite starts asserting things about a fixture nobody
+// described — which is how a green suite ends up proving nothing.
+const baseline = new Map();
+let recording = true;
+
+const write = (path, content) => {
+  mkdirSync(join(root, path, ".."), { recursive: true });
+  writeFileSync(join(root, path), content);
+  if (recording) baseline.set(path, content);
+};
+
+const restore = () => {
+  for (const [path, content] of baseline) writeFileSync(join(root, path), content);
+};
+
+// ---------------------------------------------------------------- fixture
+
+mkdirSync(join(root, "scripts"), { recursive: true });
+mkdirSync(join(root, ".claude/hooks"), { recursive: true });
+cpSync(join(TEMPLATES, "scripts"), join(root, "scripts"), { recursive: true });
+cpSync(join(TEMPLATES, "hooks"), join(root, ".claude/hooks"), { recursive: true });
+
+write(".architect.json", JSON.stringify({
+  commands: { verify: "make check" },
+  productionBranch: "main",
+  specs: { dir: "docs/specs", archive: "docs/specs/archive" },
+  tests: { globs: ["**/*.test.ts"] },
+  env: { contract: ".env.example" },
+  context: { budgetTokens: 5000 },
+  tiers: { 3: { paths: ["db/schema.sql", "src/auth/**"] } },
+}, null, 2));
+
+write("docs/specs/001-thing/spec.md", `---
+id: 001
+tier: 2
+status: ready
+owns: ["src/thing/**"]
+---
+\`\`\`
+AC-001  WHEN a thing happens THE SYSTEM SHALL respond.
+AC-002  IF it fails THE SYSTEM SHALL retry.
+\`\`\`
+`);
+write("src/thing/index.ts", "export const x = process.env.THING_URL;\n");
+write("src/thing/index.test.ts",
+  "it('AC-001: responds', () => {});\nit('AC-002: retries', () => {});\n");
+write(".env.example", "THING_URL=\n");
+write("AGENTS.md", "# Fixture\n\nSmall on purpose.\n");
+
+execFileSync("git", ["init", "-q", "-b", "main"], { cwd: root });
+execFileSync("git", ["config", "user.email", "e@e.e"], { cwd: root });
+execFileSync("git", ["config", "user.name", "e"], { cwd: root });
+execFileSync("git", ["add", "-A"], { cwd: root });
+execFileSync("git", ["commit", "-qm", "base"], { cwd: root });
+
+// ---------------------------------------------------------------- cases
+
+const hook = (name, payload) => ({
+  run: [".claude/hooks/" + name],
+  stdin: JSON.stringify(payload),
+});
+const script = (name, ...args) => ({ run: ["scripts/" + name, ...args] });
+
+/** expect: 0 pass · 1 domain failure · 2 the gate itself is broken.
+ *  `contains` is checked against stdout+stderr. */
+const cases = [
+  // --- trace-check ------------------------------------------------------
+  { name: "trace-check: fully traced", ...script("trace-check.mjs"), expect: 0 },
+  {
+    name: "trace-check: criterion with no test",
+    setup: () => write("src/thing/index.test.ts", "it('AC-001: responds', () => {});\n"),
+    ...script("trace-check.mjs"),
+    expect: 1,
+    contains: "AC-002 has no test",
+  },
+  {
+    name: "trace-check: test names an id no spec declares",
+    setup: () => write("src/thing/index.test.ts",
+      "it('AC-001: a', () => {});\nit('AC-002: b', () => {});\nit('AC-404: ghost', () => {});\n"),
+    ...script("trace-check.mjs"),
+    expect: 1,
+    contains: "AC-404 is referenced by a test but exists in no spec",
+  },
+  {
+    name: "trace-check: two live specs owning one path",
+    setup: () => write("docs/specs/002-other/spec.md",
+      "---\nid: 002\ntier: 2\nstatus: ready\nowns: [\"src/thing/**\"]\n---\n```\nAC-010  WHEN x THE SYSTEM SHALL y.\n```\n"),
+    ...script("trace-check.mjs"),
+    expect: 1,
+    contains: "claims the same path",
+    teardown: () => rmSync(join(root, "docs/specs/002-other"), { recursive: true }),
+  },
+  {
+    name: "trace-check: globs matching nothing is BROKEN, not a finding",
+    setup: () => write(".architect.json",
+      JSON.stringify({ specs: { dir: "docs/specs" }, tests: { globs: ["**/*.nope"] } })),
+    ...script("trace-check.mjs"),
+    expect: 2,
+    contains: "matched no files",
+  },
+
+  // --- env-contract -----------------------------------------------------
+  { name: "env-contract: declared and read", ...script("env-contract.mjs"), expect: 0 },
+  {
+    name: "env-contract: read but not declared",
+    setup: () => write("src/thing/index.ts",
+      "export const a = process.env.THING_URL;\nexport const b = process.env.SECRET_TOKEN;\n"),
+    ...script("env-contract.mjs"),
+    expect: 1,
+    contains: "SECRET_TOKEN is read by the code but not declared",
+  },
+  {
+    name: "env-contract: ambient vars are not findings",
+    setup: () => write("src/thing/index.ts",
+      "if (process.env.NODE_ENV === 'production') {}\nexport const a = process.env.THING_URL;\n"),
+    ...script("env-contract.mjs"),
+    expect: 0,
+  },
+  {
+    name: "env-contract: a real value committed in the example file",
+    setup: () => write(".env.example", "THING_URL=postgres://user:hunter2@db.example.com:5432/app\n"),
+    ...script("env-contract.mjs"),
+    expect: 1,
+    contains: "real-looking value",
+  },
+
+  // --- context-budget ---------------------------------------------------
+  { name: "context-budget: within budget", ...script("context-budget.mjs"), expect: 0 },
+  {
+    name: "context-budget: over budget",
+    setup: () => write("AGENTS.md", "# Big\n\n" + "word ".repeat(6000)),
+    ...script("context-budget.mjs"),
+    expect: 1,
+    contains: "over the 5000 budget",
+  },
+
+  // --- guard-bash -------------------------------------------------------
+  ...[
+    ["git push --force origin main", "Force push blocked"],
+    ["git push origin HEAD:main", "Pushing to main blocked"],
+    ["cd sub && git push -f", "Force push blocked"],
+    ["gh pr merge 3 --squash", "Merging is the human"],
+    ["rm -rf ./tmp", "Recursive force delete"],
+    ["cat .env", "Reading .env blocked"],
+  ].map(([command, contains]) => ({
+    name: `guard-bash: refuses \`${command}\``,
+    ...hook("guard-bash.mjs", { tool_name: "Bash", tool_input: { command } }),
+    expect: 0,
+    contains,
+  })),
+  ...["npm test", "git push origin feat/x", "gh pr create --fill", "rm dist/a.js"].map(
+    (command) => ({
+      name: `guard-bash: allows \`${command}\``,
+      ...hook("guard-bash.mjs", { tool_name: "Bash", tool_input: { command } }),
+      expect: 0,
+      notContains: "permissionDecision",
+    }),
+  ),
+
+  // --- guard-edit -------------------------------------------------------
+  {
+    name: "guard-edit: refuses a tier-3 path with no approved plan",
+    ...hook("guard-edit.mjs", { tool_name: "Edit", tool_input: { file_path: "src/auth/session.ts" } }),
+    expect: 0,
+    contains: "tier-3 path",
+  },
+  {
+    name: "guard-edit: allows a tier-3 path once a human approved the plan",
+    setup: () => {
+      write("docs/specs/001-thing/plan.md", "## Approval\n- Approved by: ana on 2026-08-04\n");
+      write("docs/specs/001-thing/spec.md",
+        "---\nid: 001\ntier: 3\nstatus: in-progress\nowns: [\"src/thing/**\"]\n---\n```\nAC-001  WHEN a THE SYSTEM SHALL b.\n```\n");
+    },
+    ...hook("guard-edit.mjs", { tool_name: "Edit", tool_input: { file_path: "src/auth/session.ts" } }),
+    expect: 0,
+    notContains: "permissionDecision",
+  },
+  {
+    name: "guard-edit: the template placeholder does not count as approval",
+    setup: () => write("docs/specs/001-thing/plan.md", "## Approval\n- Approved by: {{who}} on {{date}}\n"),
+    ...hook("guard-edit.mjs", { tool_name: "Edit", tool_input: { file_path: "src/auth/session.ts" } }),
+    expect: 0,
+    contains: "tier-3 path",
+  },
+  {
+    name: "guard-edit: allows a path outside tier 3",
+    ...hook("guard-edit.mjs", { tool_name: "Edit", tool_input: { file_path: "src/thing/index.ts" } }),
+    expect: 0,
+    notContains: "permissionDecision",
+  },
+];
+
+// ---------------------------------------------------------------- runner
+
+let failed = 0;
+recording = false; // from here on, writes are case setup, not fixture
+
+for (const testCase of cases) {
+  restore();
+  if (testCase.setup) testCase.setup();
+
+  let status = 0;
+  let output = "";
+  try {
+    output = execFileSync(process.execPath, testCase.run, {
+      cwd: root,
+      input: testCase.stdin ?? "",
+      encoding: "utf8",
+      env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+  } catch (error) {
+    status = error.status ?? -1;
+    output = `${error.stdout ?? ""}${error.stderr ?? ""}`;
+  }
+
+  const problems = [];
+  if (status !== testCase.expect) problems.push(`exit ${status}, expected ${testCase.expect}`);
+  if (testCase.contains && !output.includes(testCase.contains)) {
+    problems.push(`output did not contain "${testCase.contains}"`);
+  }
+  if (testCase.notContains && output.includes(testCase.notContains)) {
+    problems.push(`output unexpectedly contained "${testCase.notContains}"`);
+  }
+
+  if (problems.length > 0) {
+    failed++;
+    console.error(`  FAIL  ${testCase.name}`);
+    for (const problem of problems) console.error(`        ${problem}`);
+    if (output.trim()) console.error(`        got: ${output.trim().split("\n")[0].slice(0, 160)}`);
+  } else {
+    console.log(`  ok    ${testCase.name}`);
+  }
+
+  if (testCase.teardown) testCase.teardown();
+}
+
+if (!keep) rmSync(root, { recursive: true, force: true });
+else console.log(`\nfixture kept at ${root}`);
+
+console.log(`\n${cases.length - failed}/${cases.length} gate behaviours confirmed.`);
+if (failed > 0) {
+  console.error(`${failed} gate(s) did not behave as claimed.`);
+  process.exit(1);
+}
