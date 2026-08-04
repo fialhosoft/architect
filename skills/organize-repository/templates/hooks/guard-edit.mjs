@@ -59,4 +59,5 @@ deny(
     `  4. then this edit goes through\n\n` +
     `If this genuinely is not a tier-3 change, the path list in ` +
     `.architect.json is wrong — say so rather than working around the guard.`,
+  "tier-3-no-plan",
 );

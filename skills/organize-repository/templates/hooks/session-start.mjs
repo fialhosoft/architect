@@ -68,6 +68,28 @@ if (live.length === 0) {
   }
 }
 
-if (settings.verify) lines.push(`Verify with: ${settings.verify}`);
+const verify = settings.commands?.verify;
+if (verify) lines.push(`Verify with: ${verify}`);
+
+// One line, never more. This output is prepended to every session and competes
+// for the same attention as AGENTS.md — the detail belongs in the script, which
+// the agent runs only if the line makes it worth running.
+try {
+  const repeats = JSON.parse(
+    execFileSync(process.execPath, ["scripts/repeat-failures.mjs", "--json"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }),
+  );
+  if (repeats.length > 0) {
+    lines.push(
+      `${repeats.length} failure(s) keep recurring (worst: ${repeats[0].count}x ` +
+        `"${repeats[0].headline.slice(0, 60)}") — \`node scripts/repeat-failures.mjs\`, ` +
+        `then record-learning.`,
+    );
+  }
+} catch {
+  // No ledger yet, or no script. Not worth a word.
+}
 
 console.log(lines.join("\n"));

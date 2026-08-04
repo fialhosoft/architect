@@ -150,6 +150,7 @@ Consult the reference for each stage as you reach it — do not preload them all
 
 | Stage | Reference |
 |-------|-----------|
+| *all* | `references/ecosystems.md` — read once, before stage B |
 | I | `references/constitution.md` |
 | A | `references/project-skills.md` |
 | B | `references/testing.md` |
@@ -177,13 +178,26 @@ changed in one place instead of chased through four.
 
 ```jsonc
 {
-  "architectVersion": "0.6.0",
-  "lastRun": "2026-08-03",
+  "architectVersion": "0.7.0",
+  "lastRun": "2026-08-04",
 
-  "verify": "npm run verify",
+  // Detected once — see references/ecosystems.md. Every template reads these
+  // instead of hardcoding a package manager, which is what keeps one set of
+  // templates working for any language.
+  "ecosystem": { "kind": "node", "packageManager": "pnpm" },
+  "commands": {
+    "install": "pnpm install --frozen-lockfile",
+    "lint": "pnpm run lint",
+    "typecheck": "pnpm run typecheck",
+    "test": "pnpm test",
+    "build": "pnpm run build",
+    "verify": "pnpm run verify"
+  },
+
   "productionBranch": "main",
   "specs": { "dir": "docs/specs", "archive": "docs/specs/archive" },
   "tests": { "globs": ["**/*.test.ts"] },
+  "env": { "contract": ".env.example" },
   "tiers": {
     "3": { "paths": ["prisma/schema.prisma", "src/auth/**", ".github/workflows/**"] },
     "2": { "paths": ["src/**"], "minFilesChanged": 3 }
@@ -201,10 +215,14 @@ changed in one place instead of chased through four.
 }
 ```
 
-Every value must be real. A `verify` naming a script that does not exist, or a
-`tests.globs` matching nothing, turns every downstream gate into a broken gate —
-and a broken gate reports a failure that does not exist, which sends someone to
-fix a problem they do not have. Run each one before writing the file.
+Every value must be real. A `commands.verify` naming a script that does not
+exist, or a `tests.globs` matching nothing, turns every downstream gate into a
+broken gate — and a broken gate reports a failure that does not exist, which
+sends someone to fix a problem they do not have. **Run each command before
+writing it into the file.**
+
+Where the ecosystem has no equivalent of a column, leave it out. Do not invent a
+`typecheck` for a language that has no separate one.
 
 On a later run, read this file first. Report what changed since, and propose
 only the delta. **Never regenerate a file the human has since edited** — diff it,

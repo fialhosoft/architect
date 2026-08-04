@@ -41,7 +41,7 @@ const now = Date.now();
 
 if (input.tool_name === "Bash") {
   const command = input.tool_input?.command ?? "";
-  const verify = settings.verify ?? "";
+  const verify = settings.commands?.verify ?? "";
   // Match on the verify command's own text so `npm run verify` counts however
   // it was wrapped — `cd . && npm run verify`, `time npm run verify`.
   if (verify && command.includes(verify)) {

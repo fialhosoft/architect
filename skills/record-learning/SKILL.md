@@ -10,6 +10,23 @@ writing it down — it is in **placing it at the level where it will actually
 prevent the next occurrence**, and in removing it from the places where it is
 just noise.
 
+## Let the repo tell you what to record
+
+You do not have to rely on someone remembering that this went wrong before. If
+the repository has the event ledger installed:
+
+```bash
+node scripts/repeat-failures.mjs
+```
+
+Anything appearing three or more times has a mechanism, whether or not anyone
+named it. Start there rather than from memory — the failures people report are
+the ones that were annoying, which is not the same set as the ones that are
+frequent.
+
+When you fix one, the ledger is also how you find out whether the fix worked:
+the count stops growing.
+
 ## First, state the failure precisely
 
 Before choosing where it goes, write one sentence with all four parts. If you

@@ -5,7 +5,7 @@
 // fails to run on half the team is worse than no guard, because everyone
 // believes it is protecting them.
 
-import { readFileSync, existsSync, readdirSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync, appendFileSync, mkdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
 export const projectDir = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
@@ -31,6 +31,25 @@ export function config() {
   } catch {
     console.error("architect: .architect.json is not valid JSON — guards are off.");
     return null;
+  }
+}
+
+/** The verify command, whatever the ecosystem calls it. One accessor so a
+ *  rename in .architect.json does not have to be chased through five files. */
+export function verifyCommand() {
+  return config()?.commands?.verify ?? null;
+}
+
+/** Append to the event ledger. Guard denials, gate failures and tool failures
+ *  all land here: repeat detection and the report both read one file, and a
+ *  second ledger would answer the same question differently within a month. */
+export function recordEvent(kind, signature, detail = {}) {
+  try {
+    mkdirSync(join(projectDir, ".claude"), { recursive: true });
+    const line = JSON.stringify({ ts: new Date().toISOString(), kind, signature, ...detail });
+    appendFileSync(join(projectDir, ".claude", ".architect-events.jsonl"), `${line}\n`);
+  } catch {
+    // Never let bookkeeping break a tool call.
   }
 }
 
@@ -62,8 +81,12 @@ export function repoPath(file) {
   return relative(projectDir, file).split(sep).join("/");
 }
 
-/** Deny a tool call. stderr is what the model reads, so it must say what to do. */
-export function deny(reason) {
+/** Deny a tool call. The reason is what the model reads, so it must say what to
+ *  do next. Every denial is recorded: a guard that has never fired in three
+ *  months is either unnecessary or broken, and `/architect report` cannot tell
+ *  you which unless the firings are counted. */
+export function deny(reason, signature = "guard") {
+  recordEvent("guard-deny", signature, { reason: reason.split("\n")[0] });
   process.stdout.write(
     JSON.stringify({
       hookSpecificOutput: {

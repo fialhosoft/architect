@@ -28,12 +28,14 @@ const segments = command.split(/(?:&&|\|\||;|\n)/).map((s) => s.trim());
 
 const rules = [
   {
+    id: "force-push",
     test: (c) => /^git\s+push\b/.test(c) && /\s(-f|--force|--force-with-lease)\b/.test(c),
     reason:
       "Force push blocked. It rewrites history other people and the CI have " +
       "already fetched. If a commit must be undone, use `git revert`.",
   },
   {
+    id: "push-to-production",
     test: (c) =>
       /^git\s+push\b/.test(c) &&
       new RegExp(`(^|\\s)(${branch}|HEAD:${branch}|[^\\s:]+:${branch})(\\s|$)`).test(c),
@@ -42,24 +44,28 @@ const rules = [
       `gates run before users see it. Push your branch and open a PR instead.`,
   },
   {
+    id: "commit-on-production",
     test: (c) => /^git\s+(commit|cherry-pick|rebase|merge)\b/.test(c) && onProductionBranch(),
     reason:
       `You are on ${branch}. Committing here bypasses every check. ` +
       `Run \`git checkout -b <type>/<slug>\` first — the work is not lost.`,
   },
   {
+    id: "agent-merge",
     test: (c) => /^gh\s+pr\s+merge\b/.test(c),
     reason:
       "Merging is the human's decision, not the agent's. Open the PR, report " +
       "its check status, and let them merge.",
   },
   {
+    id: "recursive-delete",
     test: (c) => /\brm\s+(-[a-zA-Z]*[rR][a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*[rR])\b/.test(c),
     reason:
       "Recursive force delete blocked. Delete specific paths, or use " +
       "`git clean -nd` to see what would go first.",
   },
   {
+    id: "read-dotenv",
     test: (c) => /\b(cat|less|more|head|tail|type|Get-Content)\b[^|]*\.env\b/.test(c),
     reason:
       "Reading .env blocked. Secrets do not belong in the transcript. The " +
@@ -67,6 +73,7 @@ const rules = [
       "one is set, check for the key without printing the value.",
   },
   {
+    id: "discard-work",
     test: (c) => /^git\s+checkout\s+--\s+\./.test(c) || /^git\s+reset\s+--hard\b/.test(c),
     reason:
       "This discards uncommitted work irreversibly. If the intent is to undo " +
@@ -89,7 +96,7 @@ function onProductionBranch() {
 
 for (const segment of segments) {
   for (const rule of rules) {
-    if (rule.test(segment)) deny(rule.reason);
+    if (rule.test(segment)) deny(rule.reason, rule.id);
   }
 }
 

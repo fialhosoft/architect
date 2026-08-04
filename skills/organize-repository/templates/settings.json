@@ -33,6 +33,9 @@
       "Bash(npm run db:generate)",
       "Bash(node scripts/trace-check.mjs)",
       "Bash(node scripts/spec-freshness.mjs:*)",
+      "Bash(node scripts/env-contract.mjs)",
+      "Bash(node scripts/context-budget.mjs:*)",
+      "Bash(node scripts/repeat-failures.mjs:*)",
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)",
@@ -107,6 +110,17 @@
             "type": "command",
             "command": "node",
             "args": [".claude/hooks/track-work.mjs"]
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [".claude/hooks/record-failure.mjs"]
           }
         ]
       }

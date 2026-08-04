@@ -37,9 +37,10 @@ jobs:
         with:
           fetch-depth: 0 # the script diffs against the base; a shallow clone cannot
 
-      - uses: actions/setup-node@v5
-        with:
-          node-version: "{{NODE_VERSION}}"
+      # No setup and no install: the gate scripts are dependency-free Node, and
+      # every GitHub-hosted image ships Node whatever the project is written in.
+      # Skipping both keeps this job at a few seconds, which is what stops the
+      # PR pipeline from crossing the ten minutes where people start bypassing it.
 
       # Explicit refspec, same reason as the changeset job: the base must exist
       # locally whatever the checkout configured.
@@ -71,13 +72,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v5
-        with:
-          node-version: "{{NODE_VERSION}}"
-          cache: {{PACKAGE_MANAGER}}
+      {{SETUP_STEP}}
 
       - name: Install dependencies
-        run: {{INSTALL_COMMAND}}
+        run: {{commands.install}}
 
       # Explicit refspec: guarantees the base branch exists locally for
       # `--since`, regardless of how the checkout configured the remote.

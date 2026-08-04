@@ -82,6 +82,20 @@ What it ships, who consumes it, what breaking it costs.
 Signals of a good existing setup, worth preserving: instructions that explain
 *why* a rule exists, references to past incidents, explicit "ask before" rules.
 
+**Measure what loads every session.** Instruction files only grow — each
+incident adds a paragraph and nothing removes one — until the three rules that
+matter are buried among forty that do not.
+
+```bash
+node scripts/context-budget.mjs --verbose   # if installed
+wc -l AGENTS.md CLAUDE.md docs/constitution.md 2>/dev/null
+```
+
+Report the number, not an impression. Over roughly 12k resident tokens the axis
+caps at 2 however good the content is: past that, the cost is paid on every
+request and the marginal rule is not read. The fix is almost always to promote
+rules to checks and delete the prose, not to write more concisely.
+
 ## Axis 3 — Git flow and protection
 
 - Default branch, and whether commits land on it directly.

@@ -51,7 +51,7 @@ if (edited === 0 || verified >= edited) process.exit(0);
 const attempts = state.stopBlocks ?? 0;
 if (attempts >= 2) {
   console.error(
-    `architect: still no record of \`${settings.verify}\` passing since ` +
+    `architect: still no record of \`${settings.commands?.verify}\` passing since ` +
       `${state.lastEditFile} changed. Letting the turn end — do not report this ` +
       `work as done.`,
   );
@@ -86,9 +86,9 @@ mkdirSync(dirname(STATE), { recursive: true });
 writeFileSync(STATE, JSON.stringify({ ...state, stopBlocks: attempts + 1 }, null, 2));
 
 const reason = [
-  `\`${state.lastEditFile}\` changed and \`${settings.verify}\` has not passed since.`,
+  `\`${state.lastEditFile}\` changed and \`${settings.commands?.verify}\` has not passed since.`,
   problems.length > 0 ? `\n${problems.join("\n")}` : "",
-  `\nRun \`${settings.verify}\`, fix what it reports, then finish.`,
+  `\nRun \`${settings.commands?.verify}\`, fix what it reports, then finish.`,
   `If it genuinely does not apply to this change, say so explicitly rather than`,
   `reporting the work as verified.`,
 ].join(" ");

@@ -35,7 +35,33 @@ denial message what the escape is.
 | `PreToolUse(Bash)` | `guard-bash.mjs` | force push, push to the production branch, committing on it, `gh pr merge`, `rm -rf`, printing `.env` |
 | `PreToolUse(Edit\|Write)` | `guard-edit.mjs` | editing a tier-3 path with no human-approved plan |
 | `PostToolUse(…)` | `track-work.mjs` | (bookkeeping) records when code changed and when verification last passed |
+| `PostToolUseFailure` | `record-failure.mjs` | the same failure recurring unnoticed — see the ledger below |
 | `Stop` | `stop-verify.mjs` | **reporting work as done when it was never verified** |
+
+## The event ledger
+
+`.claude/.architect-events.jsonl`, appended to by hooks, never read by them.
+Three kinds of event land in one file on purpose: two ledgers answer the same
+question differently within a month.
+
+| Kind | Written by | Answers |
+|------|-----------|---------|
+| `tool-failure` | `record-failure.mjs` | what keeps going wrong (`repeat-failures.mjs`) |
+| `guard-deny` | every `deny()` | **which guards have never fired** — those are decorative or broken, and there is no other way to tell which |
+| `gate-fail` | the gate scripts | which rule is actually load-bearing |
+
+Appending is unconditional and free: no model call, no analysis, one line. The
+grouping happens later and only when asked, which is what keeps the ledger from
+becoming its own token cost.
+
+`record-failure.mjs` normalizes paths, hashes, timestamps and numbers out of the
+message before hashing it. Without that every failure is unique and nothing ever
+appears to repeat — which is the state most repositories are in.
+
+The payload for `PostToolUseFailure` is not fully documented, so the hook reads
+`error`, `tool_result`, `result` and `message` in turn. Getting the signature
+slightly wrong costs a missed grouping; throwing would break the tool result the
+agent is waiting on.
 
 The `Stop` gate is the one that changes behaviour most, because it is the only
 one that guards a *report* rather than an action. Every other failure mode here
