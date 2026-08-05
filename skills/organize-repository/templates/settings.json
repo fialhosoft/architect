@@ -1,12 +1,23 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "_comment": [
-    "TEMPLATE — calibrate by CONSEQUENCE, not by tool.",
-    "allow: read-only inspection and local verification. No confirmation needed.",
-    "ask:   anything that writes to a real environment — migrations, deploys, env vars.",
-    "deny:  actions that bypass the review flow. On repositories where the platform",
-    "       cannot enforce branch protection (private repo on a free plan), this deny",
-    "       list is the ONLY enforcement that exists — make it match the intended flow."
+    "TEMPLATE — two layers, and they are not interchangeable.",
+    "",
+    "PERMISSIONS are pattern matches on the shape of a call. Calibrate by",
+    "CONSEQUENCE, not by tool:",
+    "  allow: read-only inspection and local verification. No confirmation.",
+    "  ask:   anything that writes to a real environment — migrations, deploys.",
+    "  deny:  actions that bypass the review flow.",
+    "",
+    "HOOKS are processes the harness runs. They see the real argument, not a",
+    "pattern, so `git push origin HEAD:main` and `cd sub && git push -f` are",
+    "caught where a deny entry misses them — and they run outside the model's",
+    "context, so nothing it reads can argue them down.",
+    "",
+    "Keep BOTH. Permissions give the fast, declarative first line; hooks close",
+    "the gaps. And every hook check must ALSO exist as a CI check: hooks only",
+    "protect a Claude Code session, and the repo has to be safe in every other",
+    "one too."
   ],
   "permissions": {
     "allow": [
@@ -20,6 +31,11 @@
       "Bash(npm run db:status)",
       "Bash(npm run db:validate)",
       "Bash(npm run db:generate)",
+      "Bash(node scripts/trace-check.mjs)",
+      "Bash(node scripts/spec-freshness.mjs:*)",
+      "Bash(node scripts/env-contract.mjs)",
+      "Bash(node scripts/context-budget.mjs:*)",
+      "Bash(node scripts/repeat-failures.mjs:*)",
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)",
@@ -49,6 +65,77 @@
       "Bash(git push --force:*)",
       "Bash(git push origin main:*)",
       "Bash(gh pr merge:*)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [".claude/hooks/session-start.mjs"],
+            "statusMessage": "Reading the situation"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [".claude/hooks/guard-bash.mjs"]
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [".claude/hooks/guard-edit.mjs"]
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [".claude/hooks/track-work.mjs"]
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [".claude/hooks/record-failure.mjs"]
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [".claude/hooks/stop-verify.mjs"],
+            "timeout": 60
+          }
+        ]
+      }
     ]
   }
 }

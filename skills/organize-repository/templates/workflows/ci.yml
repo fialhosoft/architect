@@ -23,6 +23,35 @@ jobs:
     name: Quality
     uses: ./.github/workflows/quality.yml
 
+  # Include only when stage K was applied. Unlike trace-check, this one needs a
+  # diff, so it is a PR-only job rather than part of the shared quality gate.
+  #
+  # Fails when a shipped tier-3 spec owns files this PR changes and the spec was
+  # not updated with them — the drift direction nothing else detects. Warns for
+  # lower tiers, because failing on every refactor gets the gate switched off.
+  spec-freshness:
+    name: Spec freshness
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # the script diffs against the base; a shallow clone cannot
+
+      # No setup and no install: the gate scripts are dependency-free Node, and
+      # every GitHub-hosted image ships Node whatever the project is written in.
+      # Skipping both keeps this job at a few seconds, which is what stops the
+      # PR pipeline from crossing the ten minutes where people start bypassing it.
+
+      # Explicit refspec, same reason as the changeset job: the base must exist
+      # locally whatever the checkout configured.
+      - name: Ensure comparison base
+        run: git fetch origin {{DEFAULT_BRANCH}}:refs/remotes/origin/{{DEFAULT_BRANCH}}
+
+      - name: Check specs against the diff
+        env:
+          BASE_REF: origin/{{DEFAULT_BRANCH}}
+        run: node scripts/spec-freshness.mjs
+
   # Include only if the project uses changesets. With release-please or
   # semantic-release, replace this with a commit/PR-title lint job — under
   # squash merges the PR TITLE becomes the commit message, so that is what
@@ -43,13 +72,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v5
-        with:
-          node-version: "{{NODE_VERSION}}"
-          cache: {{PACKAGE_MANAGER}}
+      {{SETUP_STEP}}
 
       - name: Install dependencies
-        run: {{INSTALL_COMMAND}}
+        run: {{commands.install}}
 
       # Explicit refspec: guarantees the base branch exists locally for
       # `--since`, regardless of how the checkout configured the remote.

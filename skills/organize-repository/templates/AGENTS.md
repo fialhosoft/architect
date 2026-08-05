@@ -13,6 +13,10 @@ agent that ever touches this repo will propose the same "improvement" forever.
 
 {{One paragraph: what this is, who uses it, and what breaking it costs.}}
 
+**What this project is for, and its non-negotiables:
+[`docs/constitution.md`](docs/constitution.md).** Read it before proposing
+anything structural — it is the standard a request gets weighed against.
+
 ## Deliberate decisions
 
 <!-- Choices that look like oversights and are not. Each one: the decision, the
@@ -20,6 +24,36 @@ agent that ever touches this repo will propose the same "improvement" forever.
      loop of well-meaning agents undoing considered choices. -->
 
 - **{{Decision}}** — {{why}}. **Do not change without asking.**
+
+## Say so before complying
+
+<!-- Keep this section. "Be critical" is not actionable at a decision point; a
+     trigger list is. The closing line is what keeps this from producing an agent
+     that argues instead of an agent that helps. -->
+
+Raise it *before* doing the work when any of these is true:
+
+1. It contradicts an article of the constitution.
+2. It contradicts a **deliberate decision** above.
+3. It changes a business rule without a spec.
+4. **The premise looks false** — the code does not do what the request assumes.
+   Name the file that shows it.
+5. There is a materially cheaper path to the same stated outcome.
+6. It exceeds the scope of the active spec, or contradicts its *Out of scope*.
+7. It is high-risk ({{schema, auth, money path, public contract}}) and there is no
+   rollback.
+
+Three sentences, then obey:
+
+```
+1. The conflict, naming what it conflicts with.
+2. The alternative, and what it costs.
+3. "Confirm and I'll do it your way."
+```
+
+On confirmation, **do it in full** — and record the exception in the spec's
+decision log, or as a constitution amendment if it is permanent. Recording it is
+what stops the same disagreement from being had every month.
 
 ## Stack
 
@@ -72,9 +106,16 @@ scatter the literal through the code.
 ## Workflow
 
 ```
-create a branch  ->  implement  ->  verify  ->  changeset  ->  commit  ->  pull request
-                                                                     ->  YOU merge
+tier 0  →  just do it
+tier 1  →  branch → implement → verify → changeset → commit → PR
+tier 2  →  /spec → /plan → branch → /implement → verify → changeset → commit → PR
+tier 3  →  /spec → /plan → HUMAN APPROVES → /implement → … → PR
+                                                            →  YOU merge
 ```
+
+The tier is computed from the paths a change touches, in `.architect.json`. An
+agent may raise its own tier; it may never lower one. Tier 3 here is
+{{schema, migrations, auth, money path, workflows}}.
 
 1. **Every change needs a {{changeset/conventional commit}}.** CI fails without it.
 2. **Every behaviour change needs a test.** A bug fixed without a regression test
@@ -101,10 +142,15 @@ create a branch  ->  implement  ->  verify  ->  changeset  ->  commit  ->  pull 
 
 ## Skills
 
-<!-- Explicit paths so any agent finds them, not only ones that auto-load. -->
+<!-- Explicit paths so any agent finds them, not only ones that auto-load. The
+     first three ship with the architect plugin, not with this repo — they read
+     .architect.json for this project's tiers, paths and verify command. -->
 
 | Skill | Use when |
 | ----- | -------- |
+| `write-spec` (`/spec`) | agreeing what a tier ≥ 2 change must do |
+| `plan-implementation` (`/plan`) | turning an agreed spec into an approach and tasks |
+| `implement-spec` (`/implement`) | executing an approved plan |
 | [`develop-feature`](.claude/skills/develop-feature/SKILL.md) | implementing anything |
 | [`fix-bug`](.claude/skills/fix-bug/SKILL.md) | something is broken |
 | [`open-pull-request`](.claude/skills/open-pull-request/SKILL.md) | ready to submit |

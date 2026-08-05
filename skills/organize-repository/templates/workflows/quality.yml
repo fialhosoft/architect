@@ -10,7 +10,6 @@ name: Quality
 on: workflow_call
 
 env:
-  NODE_VERSION: "{{NODE_VERSION}}"
   # Facade values: the build needs these to exist, but no step here opens a
   # connection to a real service.
   #
@@ -26,25 +25,52 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v5
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: {{PACKAGE_MANAGER}}
+      # The ONE ecosystem-specific block. Everything below runs the commands
+      # recorded in .architect.json, so this template is the same file for a
+      # Node, Python, Go or Rust repository. See references/ecosystems.md.
+      {{SETUP_STEP}}
 
       - name: Install dependencies
-        run: {{INSTALL_COMMAND}}
+        run: {{commands.install}}
 
       - name: Lint
-        run: {{LINT_COMMAND}}
+        run: {{commands.lint}}
 
+      # Delete this step where the ecosystem has no separate type check rather
+      # than inventing a command for it. A step running a target that does not
+      # exist fails for a reason unrelated to the code.
       - name: Types
-        run: {{TYPECHECK_COMMAND}}
+        run: {{commands.typecheck}}
 
       - name: Tests
-        run: {{TEST_COMMAND}}
+        run: {{commands.test}}
 
       - name: Production build
-        run: {{BUILD_COMMAND}}
+        run: {{commands.build}}
+
+      # Include only when stage K was applied. Every acceptance criterion in a
+      # live spec must be named by a test, and every id named by a test must
+      # still exist in a spec. The second direction is what catches a criterion
+      # dropped mid-implementation while its test stayed green.
+      #
+      # It lives HERE, in the shared job, rather than in the PR pipeline only —
+      # a release must not be able to ship criteria nobody proved.
+      #
+      # No setup step: GitHub-hosted runners ship Node on every image, whatever
+      # the project is written in.
+      - name: Traceability
+        run: node scripts/trace-check.mjs
+
+      # Every environment variable the code reads must be declared, and every
+      # declared one must be read. Undocumented variables are the most common
+      # cause of "works in preview, broken in production".
+      - name: Environment contract
+        run: node scripts/env-contract.mjs
+
+      # Instruction files only grow. Without a number, "keep AGENTS.md short"
+      # loses every argument against "but this rule is important".
+      - name: Context budget
+        run: node scripts/context-budget.mjs
 
   # Include this job only when the project has a database with a migration
   # history. Delete it otherwise — an empty job that always passes trains
@@ -74,13 +100,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v5
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: {{PACKAGE_MANAGER}}
+      {{SETUP_STEP}}
 
       - name: Install dependencies
-        run: {{INSTALL_COMMAND}}
+        run: {{commands.install}}
 
       - name: Validate schema
         run: {{SCHEMA_VALIDATE_COMMAND}}

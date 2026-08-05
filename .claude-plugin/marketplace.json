@@ -5,13 +5,13 @@
   },
   "metadata": {
     "description": "fialhosoft's Claude Code plugins",
-    "version": "0.5.0"
+    "version": "0.7.0"
   },
   "plugins": [
     {
       "name": "architect",
       "source": "./",
-      "description": "Repository organization consultant: audits a repo and sets up branching, environments, database isolation, CI/CD, versioning, testing and agent skills."
+      "description": "Builds the harness you develop in: audits a repo and sets up branching, environments, database isolation, CI/CD, versioning, testing, a tiered spec-driven work loop and enforcement hooks."
     }
   ]
 }

@@ -27,7 +27,22 @@ git branch --show-current
 
 If you are on `{{PRODUCTION_BRANCH}}`, **stop and tell the user.** Branch first.
 
-## 1. Understand the scope
+## 1. Decide the tier
+
+Read `tiers` in `.architect.json` and compare against the paths this will touch.
+
+| Tier | Then |
+| ---- | ---- |
+| **0** typo, copy, dep bump, one file, no behaviour change | continue from step 2 |
+| **1** one behaviour change, no tier-3 path | continue from step 2; ac ids go in the test names and the PR body |
+| **2** new capability, several files, or a new test surface | **use `/spec` then `/plan` first**, then come back |
+| **3** {{schema, migrations, auth, money path, workflows}} | `/spec`, `/plan`, **and a human approves the plan** before any code |
+
+You may raise the tier. You may not lower it. If you discover mid-task that the
+change needs a tier-3 path, **stop** — the tier was wrong and the plan has to be
+redone with someone watching.
+
+## 2. Understand the scope
 
 Answer before editing:
 
@@ -63,7 +78,7 @@ Sketch the abuse scenario across several days, not a single API call. Ask "what
 stops someone repeating this every day?", not just "what stops this request?".
 If the fix requires changing a documented rule, **ask the user first**.
 
-## 2. Where each kind of code belongs
+## 3. Where each kind of code belongs
 
 | Kind | File |
 | ---- | ---- |
@@ -81,7 +96,7 @@ Structural rules CI enforces:
 - **Endpoints do not duplicate validation** — they call the domain layer and
   translate its errors into status codes.
 
-## 3. Write the tests
+## 4. Write the tests
 
 Not optional. See the `testing` skill for the patterns used here.
 
@@ -93,13 +108,13 @@ Not optional. See the `testing` skill for the patterns used here.
 {{TEST_COMMAND}}
 ```
 
-## 4. Migration, if the data model changed
+## 5. Migration, if the data model changed
 
 Read the `database-migration` skill. In short: edit the schema, generate the
 migration, and confirm it is **additive**. CI compares the schema against the
 migration history and fails on drift.
 
-## 5. Version note
+## 6. Version note
 
 ```bash
 {{CHANGESET_COMMAND}}
@@ -113,7 +128,7 @@ migration history and fails on drift.
 
 Write the summary **from the user's point of view** — it becomes the changelog.
 
-## 6. Verify
+## 7. Verify
 
 ```bash
 {{VERIFY_COMMAND}}
@@ -122,7 +137,7 @@ Write the summary **from the user's point of view** — it becomes the changelog
 This runs exactly what CI runs. **Do not consider the task done before it
 passes.**
 
-## 7. Commit
+## 8. Commit
 
 **You commit** — do not ask. The user's only manual step is merging.
 
@@ -138,7 +153,7 @@ git commit -m "<type>: <imperative summary>"
 Types: `feat`, `fix`, `chore`, `refactor`, `docs`, `test`, `ci`, `perf`.
 Align the type with the version bump. One commit per logical unit.
 
-## 8. Open the pull request
+## 9. Open the pull request
 
 Follow the `open-pull-request` skill. Then report: what changed and why, which
 tests cover it, whether there is a migration and whether it is additive, and the
@@ -149,6 +164,8 @@ PR URL with its check status.
 | Check | Reproduce locally |
 | ----- | ----------------- |
 | Lint, types, tests, build | `{{VERIFY_COMMAND}}` |
+| Every acceptance criterion has a test naming its id | `node scripts/trace-check.mjs` |
+| Code owned by a shipped spec did not change behind its back | `node scripts/spec-freshness.mjs` |
 | Migrations apply from zero | `database-migration` skill |
 | Schema matches migration history | `database-migration` skill |
 | A version note exists | `{{CHANGESET_STATUS_COMMAND}}` |

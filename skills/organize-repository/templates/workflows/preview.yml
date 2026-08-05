@@ -45,13 +45,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v5
-        with:
-          node-version: "{{NODE_VERSION}}"
-          cache: {{PACKAGE_MANAGER}}
+      {{SETUP_STEP}}
 
       - name: Install dependencies
-        run: {{INSTALL_COMMAND}}
+        run: {{commands.install}}
 
       # --- Database isolation -------------------------------------------------
       # Neon shown here. For Supabase use `supabase branches create`; for a

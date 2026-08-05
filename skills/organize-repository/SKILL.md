@@ -47,11 +47,33 @@ conflicts with what the repo already does, raise it — do not silently comply.
    layout: if the project already made a choice, follow it and record it. English
    is the default only where there is no established convention.
 
+## Cost discipline
+
+This skill runs long by nature. Four rules keep it from running expensively —
+they are not politeness, they change what you can still do at phase 5:
+
+1. **One reference at a time, when you reach its stage.** All eleven are ~22k
+   tokens. The stage table in phase 4 exists so you never hold more than one.
+2. **Delegate the audit's reading.** On a repo above roughly 200 files, run
+   phase 1 through the `auditor` subagent. It reads dozens of files and returns
+   a scorecard — the reading happens in its context, not yours, and you keep the
+   room for phases 3–5 where the decisions are.
+3. **Ask a script, not the filesystem.** Counts, drift, sizes and history come
+   from `harness-report.mjs`, `git log` and the gate scripts. Reading forty
+   files to estimate what one command reports exactly is the most common way
+   this skill runs out of context.
+4. **Do not re-read a reference you have already applied.** If you need it
+   again, you are redoing a stage — say so instead.
+
+The same discipline applies to what you *generate*: `context-budget.mjs` is
+installed in stage B precisely because instruction files grow forever, and every
+line you write into `AGENTS.md` is paid on every future session in that repo.
+
 ## Phase 1 — Audit
 
 Read `references/audit.md` for the full rubric and the commands per ecosystem.
 
-Produce a scorecard across nine axes, each scored 0–3, each with the concrete
+Produce a scorecard across eleven axes, each scored 0–3, each with the concrete
 evidence you found and the cost of fixing it:
 
 | # | Axis | The question it answers |
@@ -65,6 +87,8 @@ evidence you found and the cost of fixing it:
 | 7 | Versioning & release | Can you tell what is deployed, and roll back |
 | 8 | Testing | Does behaviour have coverage, and is it enforced |
 | 9 | Backend & integrations | External services, secrets, failure modes |
+| 10 | Specification & traceability | Does the intent of a change survive the change |
+| 11 | Agent enforcement | Does the harness stop a wrong action, or only advise |
 
 Two rules for this phase:
 
@@ -108,21 +132,32 @@ ask which versioning tool to use — ask whether to keep it.
 Present ordered stages. Each stage: what it adds, why, what it depends on, and
 what the human must configure for it to work.
 
-Typical ordering — earlier stages must not depend on later ones:
+Typical ordering — earlier stages must not depend on later ones. **The letters
+are stable identifiers, not a sequence**; the list below is in execution order,
+so that `.architect.json` records stay comparable across plugin versions.
 
 ```
-A. Agent instructions + project skills   (no infrastructure needed)
+I. Constitution — what the project is for, and its non-negotiables
+A. Agent instructions + project skills    (link to I; no infrastructure needed)
 B. Testing baseline + single verify command
+J. Spec-driven work loop + tiering        (the artifacts the next agent produces)
 C. Quality workflow (reusable) + PR gate
+K. Traceability + drift gates             (needs B and C)
 D. Branch model + protection + PR template
 E. Versioning + changelog + release automation
+L. Agent-side enforcement — hooks         (needs J, K and D to have something to guard)
 F. Environments + per-branch database isolation
 G. Deploy pipeline + smoke tests
 H. Learning loop wiring
 ```
 
-Let the human strike stages. A repo that only gets A–C is still much better off
-than one that got an ambitious plan nobody approved.
+Let the human strike stages. A repo that only gets I, A and B is still much
+better off than one that got an ambitious plan nobody approved.
+
+**I, A, B and J are the floor.** They need no infrastructure, no secrets and no
+platform features, so they apply to every repository including the ones where
+protection and preview environments are unavailable. If the human only has
+appetite for one thing, it is these.
 
 ## Phase 4 — Apply
 
@@ -137,11 +172,15 @@ Consult the reference for each stage as you reach it — do not preload them all
 
 | Stage | Reference |
 |-------|-----------|
+| *all* | `references/ecosystems.md` — read once, before stage B |
+| I | `references/constitution.md` |
 | A | `references/project-skills.md` |
 | B | `references/testing.md` |
+| J, K | `references/spec-driven.md` |
 | C, G | `references/cicd.md` |
 | D | `references/git-flow.md` |
 | E | `references/versioning.md` |
+| L | `references/enforcement.md` |
 | F | `references/environments-and-data.md` |
 | H | the `record-learning` skill |
 
@@ -152,25 +191,60 @@ exist is worse than no workflow.
 
 ### Record what you did
 
-Write `.architect.json` at the repo root. This is what makes a second run
-idempotent — it tells you what is yours, what is theirs, and what decisions were
-already made so you do not re-ask them.
+Write `.architect.json` at the repo root. It does two jobs.
 
-```json
+It makes a second run idempotent — what is yours, what is theirs, which decisions
+were already made so you do not re-ask them. And it is **the harness config**: the
+skills, hooks and gate scripts all read it, so a renamed path or command is
+changed in one place instead of chased through four.
+
+```jsonc
 {
-  "architectVersion": "0.1.0",
-  "lastRun": "2026-08-02",
+  "architectVersion": "0.7.0",
+  "lastRun": "2026-08-04",
+
+  // Detected once — see references/ecosystems.md. Every template reads these
+  // instead of hardcoding a package manager, which is what keeps one set of
+  // templates working for any language.
+  "ecosystem": { "kind": "node", "packageManager": "pnpm" },
+  "commands": {
+    "install": "pnpm install --frozen-lockfile",
+    "lint": "pnpm run lint",
+    "typecheck": "pnpm run typecheck",
+    "test": "pnpm test",
+    "build": "pnpm run build",
+    "verify": "pnpm run verify"
+  },
+
+  "productionBranch": "main",
+  "specs": { "dir": "docs/specs", "archive": "docs/specs/archive" },
+  "tests": { "globs": ["**/*.test.ts"] },
+  "env": { "contract": ".env.example" },
+  "tiers": {
+    "3": { "paths": ["prisma/schema.prisma", "src/auth/**", ".github/workflows/**"] },
+    "2": { "paths": ["src/**"], "minFilesChanged": 3 }
+  },
+
   "decisions": {
     "branchingModel": "trunk-with-preview",
     "language": "en",
     "versioning": "changesets",
     "database": { "provider": "neon", "isolation": "branch-per-pr" }
   },
-  "stagesApplied": ["A", "B", "C", "D"],
+  "stagesApplied": ["I", "A", "B", "J", "C", "K", "D"],
   "stagesDeclined": ["F"],
   "manualSetupPending": ["NEON_API_KEY", "VERCEL_TOKEN"]
 }
 ```
+
+Every value must be real. A `commands.verify` naming a script that does not
+exist, or a `tests.globs` matching nothing, turns every downstream gate into a
+broken gate — and a broken gate reports a failure that does not exist, which
+sends someone to fix a problem they do not have. **Run each command before
+writing it into the file.**
+
+Where the ecosystem has no equivalent of a column, leave it out. Do not invent a
+`typecheck` for a language that has no separate one.
 
 On a later run, read this file first. Report what changed since, and propose
 only the delta. **Never regenerate a file the human has since edited** — diff it,
@@ -180,13 +254,28 @@ show them, and ask.
 
 1. Run the repo's own verification command locally (`npm run verify` or whatever
    you established). It must pass before you commit.
-2. Push and open a PR. Watch the checks you just created:
+2. **Watch every gate you built refuse something.** A gate you have only seen
+   pass is a gate you have not tested — and one that silently never fires is
+   worse than none, because everyone believes they are covered. For each stage
+   applied, produce the input it must reject:
+
+   ```bash
+   node scripts/trace-check.mjs        # then delete a test's ac id and re-run
+   echo '{"tool_name":"Bash","tool_input":{"command":"git push --force origin main"}}' \
+     | node .claude/hooks/guard-bash.mjs          # expect a deny
+   echo '{"tool_name":"Bash","tool_input":{"command":"npm test"}}' \
+     | node .claude/hooks/guard-bash.mjs          # expect silence — false
+                                                  # positives get guards deleted
+   ```
+
+   Restore whatever you broke to prove it. Report which gates you saw refuse.
+3. Push and open a PR. Watch the checks you just created:
    ```bash
    gh pr checks --watch
    ```
    If the CI you built does not pass, **fix it before handing off**. Shipping a
    red pipeline as "done" is the single worst outcome of this skill.
-3. Some stages cannot go green until the human adds secrets. Say exactly which
+4. Some stages cannot go green until the human adds secrets. Say exactly which
    checks are expected to fail for that reason, and which are genuine failures.
 
 Then produce the handoff:
