@@ -27,6 +27,7 @@
 
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, relative, sep } from "node:path";
+import { recordGateFail } from "./_ledger.mjs";
 
 const CONFIG = ".architect.json";
 const LIVE_STATUSES = new Set(["ready", "in-progress", "shipped"]);
@@ -241,6 +242,11 @@ if (unproven.length > 0 || orphans.length > 0 || overlaps.length > 0) {
     `\ntrace-check failed: ${unproven.length} unproven criteria, ` +
       `${orphans.length} orphan references, ${overlaps.length} ownership overlaps.`,
   );
+  recordGateFail("trace-check", {
+    unproven: unproven.length,
+    orphans: orphans.length,
+    overlaps: overlaps.length,
+  });
   process.exit(1);
 }
 

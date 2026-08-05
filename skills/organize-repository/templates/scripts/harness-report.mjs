@@ -152,16 +152,21 @@ const events = existsSync(LEDGER)
   : [];
 
 const denials = new Map();
+const gateFails = new Map();
 for (const event of events) {
-  if (event.kind !== "guard-deny") continue;
-  denials.set(event.signature, (denials.get(event.signature) ?? 0) + 1);
+  if (event.kind === "guard-deny") {
+    denials.set(event.signature, (denials.get(event.signature) ?? 0) + 1);
+  } else if (event.kind === "gate-fail") {
+    gateFails.set(event.signature, (gateFails.get(event.signature) ?? 0) + 1);
+  }
 }
 
 const failures = events.filter((e) => e.kind === "tool-failure").length;
 
 out.push(
   `## Activity\n${events.length} events · ${failures} tool failures · ` +
-    `${[...denials.values()].reduce((a, b) => a + b, 0)} guard denials\n`,
+    `${[...denials.values()].reduce((a, b) => a + b, 0)} guard denials · ` +
+    `${[...gateFails.values()].reduce((a, b) => a + b, 0)} gate failures\n`,
 );
 
 if (denials.size > 0) {
@@ -175,6 +180,19 @@ if (denials.size > 0) {
   );
 }
 
+if (gateFails.size > 0) {
+  out.push(
+    "### Gate checks that caught something\n" +
+      [...gateFails.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .map(([id, n]) => `  ${String(n).padStart(4)}x  ${id}`)
+        .join("\n") +
+      "\n\n> Which rule is actually load-bearing. One that fires constantly is\n" +
+      "> either catching real problems or is miscalibrated — read a few of its\n" +
+      "> failures to tell which.\n",
+  );
+}
+
 // The point of the whole ledger.
 const installed = existsSync(".claude/hooks")
   ? readdirSync(".claude/hooks").filter((f) => f.startsWith("guard-"))
@@ -185,6 +203,9 @@ const knownIds = [
 ];
 const silent = knownIds.filter((id) => !denials.has(id));
 
+const gateScripts = ["trace-check", "spec-freshness", "env-contract", "context-budget"]
+  .filter((name) => existsSync(join("scripts", `${name}.mjs`)) && !gateFails.has(name));
+
 if (installed.length > 0 && silent.length > 0) {
   out.push(
     `### Guards that never fired\n` +
@@ -193,6 +214,18 @@ if (installed.length > 0 && silent.length > 0) {
       `> tell you which. Feed one the input it should refuse. If it refuses and\n` +
       `> nobody has ever hit it, delete it — an unused guard is context and\n` +
       `> latency on every tool call.\n`,
+  );
+}
+
+if (gateScripts.length > 0) {
+  out.push(
+    `### Gate checks that have never caught anything\n` +
+      gateScripts.map((name) => `  - ${name}`).join("\n") +
+      `\n\n> Less alarming than a silent guard — these often mean the repo is\n` +
+      `> genuinely clean. Worth a look only if it surprises you: an env-contract\n` +
+      `> that has never fired on a repo with real secrets, or a trace-check that\n` +
+      `> has never fired despite specs being edited, is more likely broken than\n` +
+      `> lucky.\n`,
   );
 }
 

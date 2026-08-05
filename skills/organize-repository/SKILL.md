@@ -145,11 +145,19 @@ C. Quality workflow (reusable) + PR gate
 K. Traceability + drift gates             (needs B and C)
 D. Branch model + protection + PR template
 E. Versioning + changelog + release automation
-L. Agent-side enforcement — hooks         (needs J, K and D to have something to guard)
 F. Environments + per-branch database isolation
 G. Deploy pipeline + smoke tests
+L. Agent-side enforcement — hooks         (needs J, K, D, E and G — see below)
 H. Learning loop wiring
 ```
+
+**L is deliberately last, not fifth from the end by accident.** Its default
+tier-3 paths include `.github/workflows/**` — a workflow edit can exfiltrate
+secrets — and stages E and G both write workflow files. Apply L before them and
+the engagement locks itself out mid-setup: the very next file it needs to write
+falls inside the guard it just installed, with no plan yet in existence to
+approve. L must be the last stage applied in any run, whichever letters preceded
+it.
 
 Let the human strike stages. A repo that only gets I, A and B is still much
 better off than one that got an ambitious plan nobody approved.
@@ -180,8 +188,8 @@ Consult the reference for each stage as you reach it — do not preload them all
 | C, G | `references/cicd.md` |
 | D | `references/git-flow.md` |
 | E | `references/versioning.md` |
-| L | `references/enforcement.md` |
 | F | `references/environments-and-data.md` |
+| L | `references/enforcement.md` — apply **last**, whatever else was struck |
 | H | the `record-learning` skill |
 
 Templates live in `templates/`. They are starting points, not answers: every

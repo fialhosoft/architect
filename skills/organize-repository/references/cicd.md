@@ -44,6 +44,27 @@ PR CLOSED
   cleanup        destroy the ephemeral database branch
 ```
 
+## Every script `quality.yml` and `release.yml` call must exist
+
+Both templates run `node scripts/<name>.mjs` steps whose scripts live under
+`templates/scripts/`, documented one per reference so no single file grows
+unmanageable. **This table is the checklist** — when you write either workflow,
+copy every script this table marks as applying, or delete the step. A workflow
+calling a script you did not create is worse than no workflow at all: it looks
+enforced and fails on the first run for a reason that has nothing to do with the
+code.
+
+| Step | In | Script | When | Documented in |
+|------|----|--------|------|----------------|
+| Traceability | `quality.yml` | `trace-check.mjs` | stage K applied | `spec-driven.md` |
+| Environment contract | `quality.yml` | `env-contract.mjs` | always, stage C | `ecosystems.md` |
+| Context budget | `quality.yml` | `context-budget.mjs` | always, stage C | `project-skills.md` |
+| Archive shipped specs | `release.yml` | `archive-specs.mjs` | stage K applied | `spec-driven.md` |
+
+"Always, stage C" means: applied whenever `quality.yml` itself is generated, not
+conditional on any other stage — env var hygiene and a context ceiling are not
+spec-specific, they are baseline repository hygiene the same way lint is.
+
 ## Concurrency
 
 ```yaml

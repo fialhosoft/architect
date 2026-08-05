@@ -224,7 +224,15 @@ true into the living product documentation.
 
 Without this, the specs directory becomes forty historical documents that the next
 agent reads as a description of the current system, and the whole stage turns
-negative. Wire it into the release path, or make it the last task of every
-`tasks.md`, but do not leave it to discipline.
+negative. **Do not leave it to discipline** — "the last task of every `tasks.md`"
+is a fallback for the human path, not the primary mechanism.
 
-The audit measures whether this is happening — see axis 10's staleness count.
+Copy `templates/scripts/archive-specs.mjs` to `scripts/archive-specs.mjs` and
+wire the "Archive shipped specs" step into `release.yml`, before the version
+commit so the move lands in the same push rather than needing a second one past
+the branch ruleset — see `cicd.md`'s script checklist for exactly where. This is
+part of stage K: applying K without this step ships the traceability gates but
+leaves the one failure mode that kills the whole practice over a year unfixed.
+
+The audit measures whether this is happening — see axis 10's staleness count, or
+run `node scripts/harness-report.mjs` for the live figure.

@@ -72,6 +72,14 @@ the `Stop` gate last, after `verify` has been confirmed to actually run in this
 repo. A `Stop` gate pointed at a broken command is the worst possible first
 impression of the whole harness.
 
+**Apply this whole stage last among the stages struck for this engagement**,
+after E and G in particular. `guard-edit`'s default tier-3 paths include
+`.github/workflows/**`, which E and G both write to when they set up release
+automation and deploy pipelines. Installing the guard before those stages locks
+the engagement out of its own next file: there is no approved plan yet for the
+guard to check against, because nothing has asked for one. See `SKILL.md`'s
+stage ordering.
+
 ## Why Node and not bash
 
 The scripts ship as `.mjs`. A `bash` + `jq` hook is shorter and fails silently on
@@ -146,13 +154,21 @@ day, and it takes the rest of the layer with it.
 
 ## Housekeeping
 
-`.claude/.architect-state.json` holds the two timestamps the `Stop` gate compares.
-It is per-machine and must be gitignored:
+Two files are per-machine state, not repository shape, and both must be
+gitignored:
 
 ```gitignore
 .claude/.architect-state.json
+.claude/.architect-events.jsonl
 .claude/settings.local.json
 ```
+
+`.claude/.architect-state.json` holds the two timestamps the `Stop` gate
+compares. `.claude/.architect-events.jsonl` is the event ledger every guard and
+gate appends to — see `spec-driven.md`'s "several agents at once" section, which
+depends on this file being per-worktree. Committing either turns one developer's
+"verify already passed" into a claim about everyone, and turns every session's
+guard denials into a merge conflict.
 
 `.claude/settings.json` itself **is** committed — the guards are part of the
 repository's shape, not a personal preference.

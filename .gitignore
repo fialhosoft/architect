@@ -6,3 +6,8 @@ node_modules/
 # Per-machine state for the Stop verification gate. Committing it would make one
 # developer's "verify already passed" true for everyone.
 .claude/.architect-state.json
+
+# The event ledger every guard and gate appends to. Per-worktree by design (see
+# spec-driven.md's "several agents at once") — committing it turns every guard
+# denial into a merge conflict.
+.claude/.architect-events.jsonl

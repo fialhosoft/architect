@@ -16,11 +16,21 @@
 // Usage:  node scripts/context-budget.mjs [--verbose]
 // Exit:   0 within budget   1 over   2 the check could not run
 
-import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { recordGateFail } from "./_ledger.mjs";
 
 const CONFIG = ".architect.json";
 const DEFAULT_BUDGET = 12_000;
+
+// The architect plugin's own skill, agent and command descriptions load in
+// every session the moment the plugin is installed via the marketplace — they
+// are not files in THIS repository, so nothing above would otherwise count
+// them, and a repo sitting exactly at budget would in fact already be over it.
+// Measured directly against this plugin's own frontmatter (CHANGELOG 0.7.0);
+// override via context.pluginOverheadTokens if a future plugin version drifts
+// from this figure before the template catches up.
+const PLUGIN_OVERHEAD_TOKENS = 1050;
 
 function cannotRun(message) {
   console.error(`::error::context-budget could not run: ${message}`);
@@ -80,6 +90,15 @@ if (existsSync(sessionHook)) {
   });
 }
 
+// 4. The architect plugin itself, if this repository has it installed.
+if (existsSync(".architect.json")) {
+  entries.push({
+    label: "architect plugin (skill/agent/command descriptions)",
+    path: ".architect.json",
+    tokens: config.context?.pluginOverheadTokens ?? PLUGIN_OVERHEAD_TOKENS,
+  });
+}
+
 if (entries.length === 0) {
   cannotRun("found nothing that loads by default — is this the repository root?");
 }
@@ -106,6 +125,7 @@ if (total > budget) {
       `    3. rules with no reason attached — they get ignored anyway\n` +
       `  Raise context.budgetTokens only if you can say what the extra buys.`,
   );
+  recordGateFail("context-budget", { total, budget, worst: worst.label });
   process.exit(1);
 }
 

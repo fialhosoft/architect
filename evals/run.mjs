@@ -13,7 +13,7 @@
 // Usage:  node evals/run.mjs [--keep]
 // Exit:   0 all cases behaved   1 a gate did not
 
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, cpSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, cpSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -36,9 +36,18 @@ const write = (path, content) => {
   if (recording) baseline.set(path, content);
 };
 
+const LEDGER = join(root, ".claude", ".architect-events.jsonl");
+
 const restore = () => {
   for (const [path, content] of baseline) writeFileSync(join(root, path), content);
+  rmSync(LEDGER, { force: true });
 };
+
+/** Newest-last array of parsed ledger lines, or [] if nothing was written. */
+const ledger = () =>
+  existsSync(LEDGER)
+    ? readFileSync(LEDGER, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l))
+    : [];
 
 // ---------------------------------------------------------------- fixture
 
@@ -150,6 +159,24 @@ const cases = [
     expect: 1,
     contains: "real-looking value",
   },
+  {
+    // enforcement.md's ledger table claims the gate scripts write `gate-fail`.
+    // That claim was false until this suite caught it — a script that fails a
+    // PR and a script that also records why it failed are two different
+    // behaviours, and only running both proves the second one.
+    name: "env-contract: a failure is recorded in the event ledger",
+    setup: () => write(".env.example", ""),
+    ...script("env-contract.mjs"),
+    expect: 1,
+    ledgerContains: { kind: "gate-fail", signature: "env-contract" },
+  },
+  {
+    name: "trace-check: a failure is recorded in the event ledger",
+    setup: () => write("src/thing/index.test.ts", "it('AC-001: a', () => {});\n"),
+    ...script("trace-check.mjs"),
+    expect: 1,
+    ledgerContains: { kind: "gate-fail", signature: "trace-check" },
+  },
 
   // --- context-budget ---------------------------------------------------
   { name: "context-budget: within budget", ...script("context-budget.mjs"), expect: 0 },
@@ -190,6 +217,21 @@ const cases = [
     ...hook("guard-edit.mjs", { tool_name: "Edit", tool_input: { file_path: "src/auth/session.ts" } }),
     expect: 0,
     contains: "tier-3 path",
+  },
+  {
+    // deny() in hooks/_lib.mjs is supposed to record every refusal so
+    // harness-report can say which guards have never fired. Prove the write
+    // side, not just the refusal.
+    name: "guard-edit: a denial is recorded in the event ledger",
+    ...hook("guard-edit.mjs", { tool_name: "Edit", tool_input: { file_path: "src/auth/session.ts" } }),
+    expect: 0,
+    ledgerContains: { kind: "guard-deny", signature: "tier-3-no-plan" },
+  },
+  {
+    name: "guard-bash: a denial is recorded in the event ledger",
+    ...hook("guard-bash.mjs", { tool_name: "Bash", tool_input: { command: "git push --force origin main" } }),
+    expect: 0,
+    ledgerContains: { kind: "guard-deny", signature: "force-push" },
   },
   {
     name: "guard-edit: allows a tier-3 path once a human approved the plan",
@@ -248,6 +290,18 @@ for (const testCase of cases) {
   }
   if (testCase.notContains && output.includes(testCase.notContains)) {
     problems.push(`output unexpectedly contained "${testCase.notContains}"`);
+  }
+  if (testCase.ledgerContains) {
+    const events = ledger();
+    const found = events.some(
+      (e) => e.kind === testCase.ledgerContains.kind && e.signature === testCase.ledgerContains.signature,
+    );
+    if (!found) {
+      problems.push(
+        `ledger has no ${testCase.ledgerContains.kind}/${testCase.ledgerContains.signature} ` +
+          `(${events.length} event(s) recorded: ${events.map((e) => `${e.kind}:${e.signature}`).join(", ") || "none"})`,
+      );
+    }
   }
 
   if (problems.length > 0) {

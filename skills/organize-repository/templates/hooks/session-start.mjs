@@ -12,7 +12,7 @@
 // the same attention as AGENTS.md. Facts only, no advice.
 
 import { execFileSync } from "node:child_process";
-import { config, specs } from "./_lib.mjs";
+import { config, specs, projectDir } from "./_lib.mjs";
 
 const settings = config();
 if (!settings) {
@@ -26,6 +26,7 @@ if (!settings) {
 function git(...args) {
   try {
     return execFileSync("git", args, {
+      cwd: projectDir,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
@@ -76,7 +77,12 @@ if (verify) lines.push(`Verify with: ${verify}`);
 // the agent runs only if the line makes it worth running.
 try {
   const repeats = JSON.parse(
+    // cwd is explicit: without it the child inherits whatever directory
+    // Claude Code happened to spawn this hook from, and the relative script
+    // path silently 404s the moment that differs from the project root — the
+    // whole block just goes quiet, caught below, with no visible symptom.
     execFileSync(process.execPath, ["scripts/repeat-failures.mjs", "--json"], {
+      cwd: projectDir,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     }),

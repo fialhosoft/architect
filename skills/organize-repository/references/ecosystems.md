@@ -112,6 +112,19 @@ after it runs `{{commands.*}}`.
 Pin third-party actions to a commit SHA when they will see repository secrets.
 GitHub-owned `actions/*` may be pinned to a major tag.
 
+## Install the environment contract with stage C
+
+Copy `templates/scripts/env-contract.mjs` to `scripts/env-contract.mjs` and wire
+it into `quality.yml` whenever that file is generated — see `cicd.md`'s script
+checklist. It matches how seventeen runtimes read the environment (`os.environ`,
+`os.Getenv`, `process.env`, `ENV[]`...), so this is the one repository-hygiene
+script that needs no ecosystem branch at all.
+
+Set `env.contract` in `.architect.json` to whichever file already lists the
+project's variables (`.env.example` is the default). If none exists, create one
+by reading every place the code calls into the environment — the script will
+tell you what it found on its first run either way.
+
 ## The gate scripts stay Node, in every ecosystem
 
 `trace-check`, `spec-freshness`, `env-contract` and the hooks are `.mjs` whatever
