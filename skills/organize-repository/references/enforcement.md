@@ -33,6 +33,7 @@ denial message what the escape is.
 |-------|--------|----------|
 | `SessionStart` | `session-start.mjs` | starting blind: which change is in flight, what tier, what is still unanswered, is the tree clean |
 | `PreToolUse(Bash)` | `guard-bash.mjs` | force push, push to the production branch, committing on it, `gh pr merge`, `rm -rf`, printing `.env` |
+| `PreToolUse(Bash)` | `guard-pr.mjs` | opening a PR for a tier ≥ 2 spec with no `spec-reviewer` findings recorded — the one piece of the harness that used to depend on memory |
 | `PreToolUse(Edit\|Write)` | `guard-edit.mjs` | editing a tier-3 path with no human-approved plan |
 | `PostToolUse(…)` | `track-work.mjs` | (bookkeeping) records when code changed and when verification last passed |
 | `PostToolUseFailure` | `record-failure.mjs` | the same failure recurring unnoticed — see the ledger below |
@@ -71,6 +72,14 @@ Install `SessionStart` and `PreToolUse(Bash)` first — they are pure upside. Ad
 the `Stop` gate last, after `verify` has been confirmed to actually run in this
 repo. A `Stop` gate pointed at a broken command is the worst possible first
 impression of the whole harness.
+
+**Apply this whole stage last among the stages struck for this engagement**,
+after E and G in particular. `guard-edit`'s default tier-3 paths include
+`.github/workflows/**`, which E and G both write to when they set up release
+automation and deploy pipelines. Installing the guard before those stages locks
+the engagement out of its own next file: there is no approved plan yet for the
+guard to check against, because nothing has asked for one. See `SKILL.md`'s
+stage ordering.
 
 ## Why Node and not bash
 
@@ -115,7 +124,7 @@ around guards, and every guard in the repo gets weaker.
 
 ## Escape hatches are environment variables, never phrases
 
-`ARCHITECT_ALLOW_TIER3=1`, `ARCHITECT_SKIP_STOP=1`.
+`ARCHITECT_ALLOW_TIER3=1`, `ARCHITECT_SKIP_STOP=1`, `ARCHITECT_ALLOW_UNREVIEWED_PR=1`.
 
 An escape triggered by a phrase in the conversation can be reached by anything the
 model reads — a comment in a file, a page it fetched, an issue body. An
@@ -139,6 +148,15 @@ echo '{"tool_name":"Edit","tool_input":{"file_path":"prisma/schema.prisma"}}' \
 echo '{"tool_name":"Bash","tool_input":{"command":"npm test"}}' \
   | node .claude/hooks/guard-bash.mjs
 # expect: no output, exit 0 — false positives are how guards get uninstalled
+
+# guard-pr needs a branch matching <type>/<id>-<slug> and a tier >= 2 spec at
+# that id with no "## Review" heading in its notes.md:
+git checkout -b test/001-x && mkdir -p docs/specs/001-x
+printf -- '---\nid: 1\ntier: 2\nstatus: in-progress\n---\n' > docs/specs/001-x/spec.md
+echo '{"tool_name":"Bash","tool_input":{"command":"gh pr create --fill"}}' \
+  | node .claude/hooks/guard-pr.mjs
+# expect: deny, naming the missing "## Review" heading — then clean up the probe
+rm -rf docs/specs/001-x && git checkout - && git branch -D test/001-x
 ```
 
 Include the allow cases. A guard that blocks legitimate work is removed within a
@@ -146,13 +164,21 @@ day, and it takes the rest of the layer with it.
 
 ## Housekeeping
 
-`.claude/.architect-state.json` holds the two timestamps the `Stop` gate compares.
-It is per-machine and must be gitignored:
+Two files are per-machine state, not repository shape, and both must be
+gitignored:
 
 ```gitignore
 .claude/.architect-state.json
+.claude/.architect-events.jsonl
 .claude/settings.local.json
 ```
+
+`.claude/.architect-state.json` holds the two timestamps the `Stop` gate
+compares. `.claude/.architect-events.jsonl` is the event ledger every guard and
+gate appends to — see `spec-driven.md`'s "several agents at once" section, which
+depends on this file being per-worktree. Committing either turns one developer's
+"verify already passed" into a claim about everyone, and turns every session's
+guard denials into a merge conflict.
 
 `.claude/settings.json` itself **is** committed — the guards are part of the
 repository's shape, not a personal preference.

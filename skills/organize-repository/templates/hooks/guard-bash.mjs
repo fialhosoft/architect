@@ -15,7 +15,7 @@
 // exists to fail fast and explain, not to be the only wall.
 
 import { execFileSync } from "node:child_process";
-import { readInput, config, deny, allow } from "./_lib.mjs";
+import { readInput, config, deny, allow, projectDir } from "./_lib.mjs";
 
 const input = await readInput();
 const command = input.tool_input?.command ?? "";
@@ -84,7 +84,11 @@ const rules = [
 function onProductionBranch() {
   try {
     return (
+      // cwd is explicit: the hook process's own cwd is not guaranteed to be
+      // the project root (subagents, worktrees), which is exactly why _lib.mjs
+      // resolves CLAUDE_PROJECT_DIR in the first place.
       execFileSync("git", ["branch", "--show-current"], {
+        cwd: projectDir,
         encoding: "utf8",
         stdio: ["ignore", "pipe", "ignore"],
       }).trim() === branch

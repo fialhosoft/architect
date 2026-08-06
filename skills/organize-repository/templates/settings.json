@@ -36,6 +36,9 @@
       "Bash(node scripts/env-contract.mjs)",
       "Bash(node scripts/context-budget.mjs:*)",
       "Bash(node scripts/repeat-failures.mjs:*)",
+      "Bash(node scripts/constitution-check.mjs:*)",
+      "Bash(node scripts/harness-report.mjs:*)",
+      "Bash(node scripts/archive-specs.mjs:*)",
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)",
@@ -88,6 +91,11 @@
             "type": "command",
             "command": "node",
             "args": [".claude/hooks/guard-bash.mjs"]
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": [".claude/hooks/guard-pr.mjs"]
           }
         ]
       },

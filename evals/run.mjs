@@ -13,7 +13,7 @@
 // Usage:  node evals/run.mjs [--keep]
 // Exit:   0 all cases behaved   1 a gate did not
 
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, cpSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, cpSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -36,9 +36,26 @@ const write = (path, content) => {
   if (recording) baseline.set(path, content);
 };
 
+const LEDGER = join(root, ".claude", ".architect-events.jsonl");
+
+function git(...args) {
+  return execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+}
+
 const restore = () => {
   for (const [path, content] of baseline) writeFileSync(join(root, path), content);
+  rmSync(LEDGER, { force: true });
+  // Some cases check out a branch to exercise branch-name-sensitive guards
+  // (guard-pr). Without resetting here, that branch would leak into every
+  // case that runs after it, including ones that assume they're on main.
+  git("checkout", "-q", "main");
 };
+
+/** Newest-last array of parsed ledger lines, or [] if nothing was written. */
+const ledger = () =>
+  existsSync(LEDGER)
+    ? readFileSync(LEDGER, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l))
+    : [];
 
 // ---------------------------------------------------------------- fixture
 
@@ -73,6 +90,20 @@ write("src/thing/index.test.ts",
   "it('AC-001: responds', () => {});\nit('AC-002: retries', () => {});\n");
 write(".env.example", "THING_URL=\n");
 write("AGENTS.md", "# Fixture\n\nSmall on purpose.\n");
+write("docs/constitution.md", `# Constitution
+
+## Articles
+
+1. **No unauthenticated writes** — data integrity.
+2. **Migrations additive** — zero downtime.
+`);
+write("docs/specs/001-thing/plan.md", `## Constitution gate
+
+| Article | Verdict | Note |
+| ------- | ------- | ---- |
+| 1. No unauthenticated writes | ✅ | guarded |
+| 2. Migrations additive | ✅ | n/a |
+`);
 
 execFileSync("git", ["init", "-q", "-b", "main"], { cwd: root });
 execFileSync("git", ["config", "user.email", "e@e.e"], { cwd: root });
@@ -150,6 +181,24 @@ const cases = [
     expect: 1,
     contains: "real-looking value",
   },
+  {
+    // enforcement.md's ledger table claims the gate scripts write `gate-fail`.
+    // That claim was false until this suite caught it — a script that fails a
+    // PR and a script that also records why it failed are two different
+    // behaviours, and only running both proves the second one.
+    name: "env-contract: a failure is recorded in the event ledger",
+    setup: () => write(".env.example", ""),
+    ...script("env-contract.mjs"),
+    expect: 1,
+    ledgerContains: { kind: "gate-fail", signature: "env-contract" },
+  },
+  {
+    name: "trace-check: a failure is recorded in the event ledger",
+    setup: () => write("src/thing/index.test.ts", "it('AC-001: a', () => {});\n"),
+    ...script("trace-check.mjs"),
+    expect: 1,
+    ledgerContains: { kind: "gate-fail", signature: "trace-check" },
+  },
 
   // --- context-budget ---------------------------------------------------
   { name: "context-budget: within budget", ...script("context-budget.mjs"), expect: 0 },
@@ -192,6 +241,21 @@ const cases = [
     contains: "tier-3 path",
   },
   {
+    // deny() in hooks/_lib.mjs is supposed to record every refusal so
+    // harness-report can say which guards have never fired. Prove the write
+    // side, not just the refusal.
+    name: "guard-edit: a denial is recorded in the event ledger",
+    ...hook("guard-edit.mjs", { tool_name: "Edit", tool_input: { file_path: "src/auth/session.ts" } }),
+    expect: 0,
+    ledgerContains: { kind: "guard-deny", signature: "tier-3-no-plan" },
+  },
+  {
+    name: "guard-bash: a denial is recorded in the event ledger",
+    ...hook("guard-bash.mjs", { tool_name: "Bash", tool_input: { command: "git push --force origin main" } }),
+    expect: 0,
+    ledgerContains: { kind: "guard-deny", signature: "force-push" },
+  },
+  {
     name: "guard-edit: allows a tier-3 path once a human approved the plan",
     setup: () => {
       write("docs/specs/001-thing/plan.md", "## Approval\n- Approved by: ana on 2026-08-04\n");
@@ -214,6 +278,73 @@ const cases = [
     ...hook("guard-edit.mjs", { tool_name: "Edit", tool_input: { file_path: "src/thing/index.ts" } }),
     expect: 0,
     notContains: "permissionDecision",
+  },
+
+  // --- guard-pr -----------------------------------------------------------
+  {
+    name: "guard-pr: refuses gh pr create with no notes.md at all",
+    setup: () => git("checkout", "-qB", "feat/001-thing"),
+    ...hook("guard-pr.mjs", { tool_name: "Bash", tool_input: { command: "gh pr create --fill" } }),
+    expect: 0,
+    // Quote-free on purpose: the deny reason travels through JSON.stringify, so
+    // literal `"` in the message becomes `\"` in stdout — match around it instead.
+    contains: "for spec 001 (tier 2)",
+  },
+  {
+    name: "guard-pr: refuses with an unresolved finding in the review",
+    setup: () => {
+      git("checkout", "-qB", "feat/001-thing");
+      write("docs/specs/001-thing/notes.md", "## Review — spec 001\nAC-001 ❌ no test\n");
+    },
+    ...hook("guard-pr.mjs", { tool_name: "Bash", tool_input: { command: "gh pr create --fill" } }),
+    expect: 0,
+    contains: "unresolved",
+  },
+  {
+    name: "guard-pr: allows once the review is clean",
+    setup: () => {
+      git("checkout", "-qB", "feat/001-thing");
+      write("docs/specs/001-thing/notes.md", "## Review — spec 001\nAC-001 ✅ traced\n");
+    },
+    ...hook("guard-pr.mjs", { tool_name: "Bash", tool_input: { command: "gh pr create --fill" } }),
+    expect: 0,
+    notContains: "permissionDecision",
+  },
+  {
+    name: "guard-pr: allows on a branch that doesn't match the spec convention",
+    setup: () => git("checkout", "-qB", "misc-fix"),
+    ...hook("guard-pr.mjs", { tool_name: "Bash", tool_input: { command: "gh pr create --fill" } }),
+    expect: 0,
+    notContains: "permissionDecision",
+  },
+  {
+    name: "guard-pr: ignores non-PR bash commands entirely",
+    setup: () => git("checkout", "-qB", "feat/001-thing"),
+    ...hook("guard-pr.mjs", { tool_name: "Bash", tool_input: { command: "npm test" } }),
+    expect: 0,
+    notContains: "permissionDecision",
+  },
+
+  // --- constitution-check ---------------------------------------------------
+  {
+    name: "constitution-check: every article has a row",
+    ...script("constitution-check.mjs", "docs/specs/001-thing"),
+    expect: 0,
+  },
+  {
+    name: "constitution-check: article 2 has no row",
+    setup: () => write("docs/specs/001-thing/plan.md",
+      "## Constitution gate\n| Article | Verdict | Note |\n| 1. No unauthenticated writes | ✅ | guarded |\n"),
+    ...script("constitution-check.mjs", "docs/specs/001-thing"),
+    expect: 1,
+    contains: "no row for article(s) 2",
+  },
+  {
+    name: "constitution-check: no gate section at all",
+    setup: () => write("docs/specs/001-thing/plan.md", "## Approach\nsomething\n"),
+    ...script("constitution-check.mjs", "docs/specs/001-thing"),
+    expect: 1,
+    contains: 'no "## Constitution gate" section',
   },
 ];
 
@@ -248,6 +379,18 @@ for (const testCase of cases) {
   }
   if (testCase.notContains && output.includes(testCase.notContains)) {
     problems.push(`output unexpectedly contained "${testCase.notContains}"`);
+  }
+  if (testCase.ledgerContains) {
+    const events = ledger();
+    const found = events.some(
+      (e) => e.kind === testCase.ledgerContains.kind && e.signature === testCase.ledgerContains.signature,
+    );
+    if (!found) {
+      problems.push(
+        `ledger has no ${testCase.ledgerContains.kind}/${testCase.ledgerContains.signature} ` +
+          `(${events.length} event(s) recorded: ${events.map((e) => `${e.kind}:${e.signature}`).join(", ") || "none"})`,
+      );
+    }
   }
 
   if (problems.length > 0) {

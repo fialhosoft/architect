@@ -30,6 +30,7 @@ Update later with `/plugin marketplace update fialhosoft`.
 | `/plan` | Turn the spec into an approach, a constitution check and ordered tasks. |
 | `/implement` | Execute the plan one task at a time, verifying each. |
 | `/report` | Is the harness working? Drift, change size, which guards never fire. |
+| `/upgrade` | Bring an already-organized repo's harness up to date — no full audit. |
 
 The skills also trigger on their own — "set up CI for this", "protect main",
 "this repo is a mess", "I want to add a feature", "every project should have
@@ -66,9 +67,19 @@ month.
 
 **3 · Enforcement** — hooks that refuse rather than advise: force pushes and
 commits on the production branch, edits to tier-3 paths with no approved plan,
-and a `Stop` gate that will not let the turn end on unverified work. Each one
-bounded, each one with a CI counterpart, each one failing open when it cannot
-read its own rules.
+a PR opened on a tier ≥ 2 spec with no `spec-reviewer` findings recorded, and a
+`Stop` gate that will not let the turn end on unverified work. Each one bounded,
+each one with a CI counterpart, each one failing open when it cannot read its
+own rules.
+
+`spec-reviewer` used to be the one piece of this that depended on memory — a
+step `implement-spec` said to run, with nothing checking that it had been.
+`guard-pr` reads the branch name for the spec id and refuses `gh pr create`
+until `notes.md` has a `## Review` section with no unresolved finding in it. A
+second script, `constitution-check`, closes the matching gap one layer up: it
+proves every article in the constitution got a row in the plan's gate table —
+not that the verdict was right, only that no article was silently skipped while
+an agent filled in a checklist about its own plan.
 
 ## The drift gate
 
@@ -109,8 +120,8 @@ the project is written in.
 
 ## What it costs to have installed
 
-~1050 tokens resident per session — the descriptions of six skills, two
-subagents and six commands, which is what makes them findable. Everything else
+~1180 tokens resident per session — the descriptions of seven skills, two
+subagents and seven commands, which is what makes them findable. Everything else
 loads only when it fires: a reference is read at its stage, never preloaded, and
 the counts that would otherwise be estimated by reading files come from scripts
 instead.
@@ -164,11 +175,12 @@ skills/
   implement-spec/        execute one task at a time
   record-learning/       the four-rung ladder
   evolve-architect/      contribute a structural lesson back here
+  upgrade-harness/       bring an organized repo's harness up to date
 agents/
   auditor.md             read-only scorecard across eleven axes
   spec-reviewer.md       fresh-context review against the spec
-commands/                /audit /organize /spec /plan /implement /report
-evals/run.mjs            25 cases proving each shipped gate refuses what it claims
+commands/                /audit /organize /spec /plan /implement /report /upgrade
+evals/run.mjs            37 cases proving each shipped gate refuses what it claims
 docs/constitution.md     this plugin's own — it follows its advice
 ```
 
@@ -180,3 +192,7 @@ would be valid where it lands, and every gate refuses what it claims to. The
 second half exists because the rubric here scores a gate nobody has watched
 refuse anything as a 1, and holding other repositories to a standard this one
 did not meet was not defensible.
+
+It runs in `.github/workflows/ci.yml` on every push and pull request against
+`main` — one job, because there is no separate release pipeline yet for a
+second job to drift weaker than.

@@ -6,8 +6,8 @@
     "gate (article 3). What this repo ships IS the templates, and they are",
     "verified by running them against a fixture before release."
   ],
-  "architectVersion": "0.7.0",
-  "lastRun": "2026-08-04",
+  "architectVersion": "0.8.0",
+  "lastRun": "2026-08-05",
 
   "ecosystem": { "kind": "node", "packageManager": "none" },
   "commands": { "verify": "node scripts/verify.mjs" },
@@ -33,7 +33,8 @@
     "language": "en",
     "versioning": "manual-changelog"
   },
-  "stagesApplied": ["I"],
+  "stagesApplied": ["I", "C"],
+  "stageVersions": { "I": "0.6.0", "C": "0.8.0" },
   "stagesDeclined": [],
   "manualSetupPending": []
 }

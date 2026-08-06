@@ -46,6 +46,15 @@ merge what is still true, and delete or clearly mark the rest as historical.
 Target 100–200 lines. It is loaded into context every session, so every line
 costs. Cut anything an agent can discover by reading the code in ten seconds.
 
+**Install the check that keeps it that way.** Copy
+`templates/scripts/context-budget.mjs` to `scripts/context-budget.mjs` and wire
+it into `quality.yml` (see `cicd.md`'s script checklist). Without it, "keep
+`AGENTS.md` short" is a sentence in this reference that nothing enforces — the
+file grows every time an incident adds a paragraph, since nothing ever removes
+one, and eventually the three rules that matter are buried among forty that do
+not. Set `context.budgetTokens` in `.architect.json` from what the repo
+currently loads plus headroom, not from a round number picked in advance.
+
 Sections that earn their place:
 
 1. **What this project is** — two or three sentences, including who uses it and

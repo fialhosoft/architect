@@ -1,52 +1,118 @@
 # Changelog
 
-## 0.1.0
+## 0.8.0
 
-First release.
+Three additions, closing the gaps a second self-review round named explicitly:
+the piece of the harness that still depended on memory, the checklist an agent
+could fill in dishonestly with nothing checking it, and the fact that every
+release left already-organized repositories a little more behind with no way
+for them to discover it.
 
-- `organize-repository`: five-phase consultancy (audit → decide → plan → apply →
-  verify), with references for the audit rubric, branching, environments and data
-  isolation, CI/CD, versioning, testing and project skills.
-- `record-learning`: the four-rung ladder for turning incidents into safeguards,
-  including deleting prose that an automated check supersedes.
-- `evolve-architect`: contributing structural lessons back to this plugin.
-- `auditor` subagent: read-only scorecard across nine axes.
-- `/organize` and `/audit` commands.
-- Templates: reusable quality workflow, PR gate with changeset check, release
-  pipeline ordered so a rejected version push leaves production untouched,
-  preview with per-PR database isolation, cleanup, smoke test asserting the
-  deployed app is on the expected database and version, `AGENTS.md` skeleton, PR
-  template, permission settings, and project skill starters.
+- **`spec-reviewer` is no longer optional by convention.** `implement-spec` has
+  always said to run it before opening a PR; nothing enforced that sentence.
+  `guard-pr.mjs` reads the branch name for the spec id — the existing
+  `<type>/<id>-<slug>` convention exists specifically so this is possible — and
+  refuses `gh pr create` on a tier ≥ 2 branch until `notes.md` has a `## Review`
+  section with no unresolved `❌` in it. The agent that wrote the code still
+  cannot grade it; now that rule has a mechanism behind it instead of a
+  sentence. Escape hatch: `ARCHITECT_ALLOW_UNREVIEWED_PR=1`.
+- **`constitution-check.mjs`.** A plan's "Constitution gate" table is filled in
+  by an agent reasoning about its own plan — exactly the self-grading this
+  plugin distrusts everywhere else. The script proves the mechanical half:
+  every article in `docs/constitution.md` has a row in the table, so no article
+  was silently skipped. It cannot judge whether a ✅ was earned — that stays
+  with `spec-reviewer` and the human. Deliberately not wired into `quality.yml`:
+  CI has no reliable way to know which of possibly several in-progress specs a
+  given push belongs to, and guessing wrong would flag the wrong plan. Runs on
+  demand from `plan-implementation` and `spec-reviewer`, where the caller
+  already knows.
+- **`/upgrade`** and the `upgrade-harness` skill. `organize-repository` already
+  promised "read `.architect.json` first, propose only the delta" for a second
+  run — this is that promise without repeating the full audit. It diffs the
+  repo's `architectVersion` against the installed plugin's version, reads
+  `CHANGELOG.md` for what changed, and works through a maintained table of
+  concrete existence checks for every migration since 0.6.0. `.architect.json`
+  gained `stageVersions`, tracking which plugin version last touched each
+  stage — `stagesApplied` alone cannot distinguish a repo whose stage K is
+  current from one still running 0.7.0's copy with no ledger wiring.
+  `evolve-architect` now requires a new row in this table for any change that
+  touches a file a repository already has a copy of, or repositories organized
+  by an earlier version stay stale with nothing to notice.
 
-## 0.2.0
+`evals/run.mjs` grew twelve cases for the two new gates — including the review
+guard's four states (no notes file, unresolved finding, clean, branch that
+doesn't match the convention) and the constitution check's three (complete,
+missing a row, no gate section at all). 37/37 confirmed. The 1050-token
+resident-cost figure from 0.7.1 is now ~1180: two more skills, one more
+command. `context-budget.mjs`'s own plugin-overhead constant was updated to
+match — the alternative was shipping a script whose stated purpose is
+catching drift while itself already drifted from the number it claims.
 
-- Audit now greps every workflow for `${{ github.event.* }}` inside `run:`
-  blocks — expressions are substituted before the shell parses the script, so
-  backticks in a pull request title or body execute as commands on the runner.
-  Found live in a real repository, where a release-notes linter executed `npm`
-  from a PR description. Caps the CI/CD axis at 1 when present.
-- CI/CD reference gained the rule and the `env:` fix.
+## 0.7.1
 
-## 0.3.0
+Self-review of the 0.7.0 branch after merge, on a fresh branch, looking
+specifically for what the last release's own checks couldn't have caught —
+cross-references between reference docs and templates, not syntax. Eight
+findings, all fixed here.
 
-- CI/CD reference: a gate must distinguish "the thing is wrong" from "the gate
-  is broken". Collapsing every non-zero exit into the domain failure makes a
-  broken check announce a problem that does not exist — seen live when a flag
-  renamed across a major version made a drift check report schema drift on every
-  run, sending the author to generate an unnecessary migration. Includes the
-  exit-code pattern and the rule that a gate you have only seen pass is a gate
-  you have not tested.
-- Environments reference: the shadow database needed to replay migration
-  history, and a warning to check migration CLI flags against the lockfile
-  version rather than from memory.
+- **Three generated workflows called scripts no stage installed.**
+  `quality.yml` (stage C) runs `env-contract.mjs` and `context-budget.mjs`, and
+  `release.yml` runs `archive-specs.mjs`, but `spec-driven.md`'s stage K only
+  documented `trace-check.mjs` and `spec-freshness.mjs`. Any `/organize` run
+  would have written a workflow calling a script that was never copied in —
+  exactly the failure `SKILL.md` names as worse than no workflow at all.
+  `cicd.md` now carries one checklist table naming every script either
+  workflow calls, which stage installs it, and where it's documented; the
+  "archive on merge" section in `spec-driven.md` and the context-budget
+  install step in `project-skills.md` now give the actual copy instruction
+  instead of assuming it happens elsewhere.
+- **Stage L could lock an engagement out of its own next stage.** Its default
+  tier-3 paths include `.github/workflows/**` — a workflow edit can exfiltrate
+  secrets — but stages E and G, which write workflow files, were ordered
+  *before* L. Applying L then meant the very next file the engagement needed
+  to write fell inside the guard it had just installed, with no plan yet in
+  existence to approve. L is now fixed as the last stage applied in any run,
+  documented in both `SKILL.md` and `enforcement.md`.
+- **The event ledger was never gitignored.** `.claude/.architect-events.jsonl`
+  grows on every session and every guard denial; committing it turns routine
+  activity into a merge conflict on every PR. Missing from both the generated
+  `.gitignore` instructions in `enforcement.md` and from this repository's own
+  — fixed in both, since the plugin dogfoods stage L on itself.
+- **`gate-fail` events were promised and never written.** `enforcement.md`'s
+  ledger table claimed the gate scripts recorded which rule fires most; none
+  of them imported anything capable of writing to the ledger. Added
+  `scripts/_ledger.mjs` — a dependency-free `recordGateFail`, deliberately not
+  `hooks/_lib.mjs`, since a script invoked from `npm run verify` has no use for
+  hook-payload parsing — wired into all four gate scripts' failure paths, and
+  surfaced in `harness-report.mjs` as which checks actually catch something
+  versus which never have.
+- **`session-start.mjs`'s repeat-failures call had no `cwd`.** Without it, the
+  child process inherited whatever directory Claude Code happened to spawn the
+  hook from; the moment that wasn't the project root, the recurring-failures
+  line silently stopped appearing with no visible symptom, caught by an empty
+  `catch`. Same latent gap existed in `guard-bash.mjs`'s branch check and
+  `session-start.mjs`'s own `git()` helper — all three now pass
+  `cwd: projectDir` explicitly, consistent with `stop-verify.mjs`'s existing
+  pattern.
+- **`context-budget.mjs` didn't count the plugin installing it.** The
+  ~1050 tokens the architect plugin's own skill, agent and command
+  descriptions add to every session are not files in the target repository, so
+  nothing scanned for them — a repo sitting exactly at budget was in fact
+  already over it. Added as a line item, overridable via
+  `context.pluginOverheadTokens` if a future plugin version's footprint drifts
+  from this figure before the template catches up.
+- Removed an unused `statSync` import from `context-budget.mjs`.
+- This changelog itself was inconsistently ordered — 0.1.0 through 0.4.0
+  chronological at the top, 0.5.0 through 0.7.0 correctly newest-first but
+  stuck in the middle of the file, after 0.4.0 rather than before 0.1.0. A
+  reader landing on the top entry would have seen the *oldest* release first
+  and could easily have missed the last three. Reordered to newest-first
+  throughout.
 
-## 0.4.0
-
-- Project-skills reference: commit with the identity the repository is
-  configured with, never one taken from the agent session. A mismatched email
-  is not cosmetic — deploy integrations refuse to build a commit they cannot
-  attribute to an account, and correcting it costs an authorship rewrite and a
-  force-push.
+`evals/run.mjs` grew four cases proving the ledger writes actually land —
+`gate-fail` from two different gate scripts, `guard-deny` from both hook
+guards — rather than trusting the claim the way the 0.7.0 release trusted the
+one this replaces. 29/29 gate behaviours confirmed.
 
 ## 0.7.0
 
@@ -149,3 +215,51 @@ perfectly, because nothing wrote down what was agreed. Four additions close that
   branch: both sides of an import conflict looked individually consistent, and
   both were wrong for the installed package version — the fix combined pieces
   of each, findable only by running tsc, not by re-reading the diff.
+
+## 0.4.0
+
+- Project-skills reference: commit with the identity the repository is
+  configured with, never one taken from the agent session. A mismatched email
+  is not cosmetic — deploy integrations refuse to build a commit they cannot
+  attribute to an account, and correcting it costs an authorship rewrite and a
+  force-push.
+
+## 0.3.0
+
+- CI/CD reference: a gate must distinguish "the thing is wrong" from "the gate
+  is broken". Collapsing every non-zero exit into the domain failure makes a
+  broken check announce a problem that does not exist — seen live when a flag
+  renamed across a major version made a drift check report schema drift on every
+  run, sending the author to generate an unnecessary migration. Includes the
+  exit-code pattern and the rule that a gate you have only seen pass is a gate
+  you have not tested.
+- Environments reference: the shadow database needed to replay migration
+  history, and a warning to check migration CLI flags against the lockfile
+  version rather than from memory.
+
+## 0.2.0
+
+- Audit now greps every workflow for `${{ github.event.* }}` inside `run:`
+  blocks — expressions are substituted before the shell parses the script, so
+  backticks in a pull request title or body execute as commands on the runner.
+  Found live in a real repository, where a release-notes linter executed `npm`
+  from a PR description. Caps the CI/CD axis at 1 when present.
+- CI/CD reference gained the rule and the `env:` fix.
+
+## 0.1.0
+
+First release.
+
+- `organize-repository`: five-phase consultancy (audit → decide → plan → apply →
+  verify), with references for the audit rubric, branching, environments and data
+  isolation, CI/CD, versioning, testing and project skills.
+- `record-learning`: the four-rung ladder for turning incidents into safeguards,
+  including deleting prose that an automated check supersedes.
+- `evolve-architect`: contributing structural lessons back to this plugin.
+- `auditor` subagent: read-only scorecard across nine axes.
+- `/organize` and `/audit` commands.
+- Templates: reusable quality workflow, PR gate with changeset check, release
+  pipeline ordered so a rejected version push leaves production untouched,
+  preview with per-PR database isolation, cleanup, smoke test asserting the
+  deployed app is on the expected database and version, `AGENTS.md` skeleton, PR
+  template, permission settings, and project skill starters.

@@ -28,6 +28,7 @@
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join, relative, sep } from "node:path";
+import { recordGateFail } from "./_ledger.mjs";
 
 const CONFIG = ".architect.json";
 
@@ -196,6 +197,7 @@ for (const spec of stale) {
 
 if (failed) {
   console.error("\nspec-freshness failed: a tier-3 spec now describes code that moved.");
+  recordGateFail("spec-freshness", { staleSpecs: stale.filter((s) => s.tier >= 3).length });
   process.exit(1);
 }
 

@@ -23,6 +23,7 @@
 
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join, relative, sep, extname } from "node:path";
+import { recordGateFail } from "./_ledger.mjs";
 
 const CONFIG = ".architect.json";
 
@@ -198,6 +199,7 @@ if (undeclared.length > 0 || withValues.length > 0) {
     `\nenv-contract failed: ${undeclared.length} undeclared, ${withValues.length} ` +
       `with committed values.`,
   );
+  recordGateFail("env-contract", { undeclared: undeclared.length, withValues: withValues.length });
   process.exit(1);
 }
 

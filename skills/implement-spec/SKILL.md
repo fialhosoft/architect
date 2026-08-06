@@ -115,6 +115,13 @@ usually goes wrong.
 **The agent that wrote the code does not grade it.** Your own reading of your own
 diff shares every assumption that produced it.
 
+**Append the subagent's findings to `notes.md` under a `## Review` heading.**
+For tier ≥ 2, this is not optional bookkeeping: `guard-pr` reads the branch name
+for the spec id (this is why the branch is `<type>/<id>-<slug>` — step 0 again)
+and refuses `gh pr create` until that heading exists with no unresolved `❌` in
+it. Mark a finding resolved by fixing it, or by replacing the `❌` with a line
+saying why it will not be fixed and who accepted that.
+
 ## 6. Ship
 
 Follow the repo's `open-pull-request` skill. The PR body must carry:
