@@ -1,0 +1,41 @@
+# This repository's own CI. It has no application code, no database and no
+# deploy — what it ships IS the templates other repositories get, so "verify"
+# means: every shipped file would be valid where it lands, and every gate this
+# plugin installs elsewhere has been proven, here, to actually refuse what it
+# claims to. See scripts/verify.mjs and .architect.json's `commands.verify`.
+#
+# Kept to one job on purpose: no separate release pipeline exists yet
+# (versioning here is CHANGELOG.md by hand, not an automated release), so
+# there is no second path that could drift weaker than this one. If that
+# changes, this workflow is the one to split into a reusable `quality.yml`
+# the release path also calls — see references/cicd.md's own advice on why.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# A new push makes the previous run on the same ref pointless — cancel it.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # No install step: every script here is dependency-free Node — the same
+      # property that lets the gate scripts run in any target repository's CI
+      # without a setup step of their own. See references/ecosystems.md.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Verify
+        run: node scripts/verify.mjs

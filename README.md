@@ -192,3 +192,7 @@ would be valid where it lands, and every gate refuses what it claims to. The
 second half exists because the rubric here scores a gate nobody has watched
 refuse anything as a 1, and holding other repositories to a standard this one
 did not meet was not defensible.
+
+It runs in `.github/workflows/ci.yml` on every push and pull request against
+`main` — one job, because there is no separate release pipeline yet for a
+second job to drift weaker than.

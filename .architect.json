@@ -33,8 +33,8 @@
     "language": "en",
     "versioning": "manual-changelog"
   },
-  "stagesApplied": ["I"],
-  "stageVersions": { "I": "0.6.0" },
+  "stagesApplied": ["I", "C"],
+  "stageVersions": { "I": "0.6.0", "C": "0.8.0" },
   "stagesDeclined": [],
   "manualSetupPending": []
 }
