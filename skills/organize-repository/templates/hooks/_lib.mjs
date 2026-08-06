@@ -125,6 +125,7 @@ export function specs() {
       status: block.match(/^status:\s*(\S+)/m)?.[1] ?? "draft",
       tier: Number(block.match(/^tier:\s*(\d)/m)?.[1] ?? 2),
       planFile: join(dir, entry.name, "plan.md"),
+      notesFile: join(dir, entry.name, "notes.md"),
     });
   }
   return found.sort((a, b) => String(b.id).localeCompare(String(a.id)));

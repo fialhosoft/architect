@@ -27,10 +27,10 @@ const DEFAULT_BUDGET = 12_000;
 // every session the moment the plugin is installed via the marketplace — they
 // are not files in THIS repository, so nothing above would otherwise count
 // them, and a repo sitting exactly at budget would in fact already be over it.
-// Measured directly against this plugin's own frontmatter (CHANGELOG 0.7.0);
+// Measured directly against this plugin's own frontmatter (CHANGELOG 0.8.0);
 // override via context.pluginOverheadTokens if a future plugin version drifts
 // from this figure before the template catches up.
-const PLUGIN_OVERHEAD_TOKENS = 1050;
+const PLUGIN_OVERHEAD_TOKENS = 1180;
 
 function cannotRun(message) {
   console.error(`::error::context-budget could not run: ${message}`);

@@ -94,3 +94,20 @@ the article is wrong. Ask which.
 
 This is the same test the audit applies everywhere else: score the commits, not
 the documentation.
+
+## Install the completeness check alongside it
+
+A constitution with articles nobody checks is a document, not a gate. Copy
+`templates/scripts/constitution-check.mjs` to `scripts/constitution-check.mjs` —
+it confirms every article got a row in a plan's `## Constitution gate` table,
+which is the mechanical half of the gate `plan-implementation` and
+`spec-reviewer` both perform. It cannot judge whether a ✅ was earned, only that
+no article was silently skipped while filling in a checklist about one's own
+plan — which is exactly the kind of self-grading this plugin distrusts
+everywhere else it appears.
+
+It is **not** wired into `quality.yml`: CI has no reliable way to know which of
+possibly several in-progress specs a given push belongs to. It runs on demand,
+from the two skills that already know exactly which spec is in play — see
+`spec-driven.md` and `enforcement.md`'s script checklist for where the rest of
+the gates live.

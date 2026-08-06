@@ -38,9 +38,17 @@ const write = (path, content) => {
 
 const LEDGER = join(root, ".claude", ".architect-events.jsonl");
 
+function git(...args) {
+  return execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+}
+
 const restore = () => {
   for (const [path, content] of baseline) writeFileSync(join(root, path), content);
   rmSync(LEDGER, { force: true });
+  // Some cases check out a branch to exercise branch-name-sensitive guards
+  // (guard-pr). Without resetting here, that branch would leak into every
+  // case that runs after it, including ones that assume they're on main.
+  git("checkout", "-q", "main");
 };
 
 /** Newest-last array of parsed ledger lines, or [] if nothing was written. */
@@ -82,6 +90,20 @@ write("src/thing/index.test.ts",
   "it('AC-001: responds', () => {});\nit('AC-002: retries', () => {});\n");
 write(".env.example", "THING_URL=\n");
 write("AGENTS.md", "# Fixture\n\nSmall on purpose.\n");
+write("docs/constitution.md", `# Constitution
+
+## Articles
+
+1. **No unauthenticated writes** — data integrity.
+2. **Migrations additive** — zero downtime.
+`);
+write("docs/specs/001-thing/plan.md", `## Constitution gate
+
+| Article | Verdict | Note |
+| ------- | ------- | ---- |
+| 1. No unauthenticated writes | ✅ | guarded |
+| 2. Migrations additive | ✅ | n/a |
+`);
 
 execFileSync("git", ["init", "-q", "-b", "main"], { cwd: root });
 execFileSync("git", ["config", "user.email", "e@e.e"], { cwd: root });
@@ -256,6 +278,73 @@ const cases = [
     ...hook("guard-edit.mjs", { tool_name: "Edit", tool_input: { file_path: "src/thing/index.ts" } }),
     expect: 0,
     notContains: "permissionDecision",
+  },
+
+  // --- guard-pr -----------------------------------------------------------
+  {
+    name: "guard-pr: refuses gh pr create with no notes.md at all",
+    setup: () => git("checkout", "-qB", "feat/001-thing"),
+    ...hook("guard-pr.mjs", { tool_name: "Bash", tool_input: { command: "gh pr create --fill" } }),
+    expect: 0,
+    // Quote-free on purpose: the deny reason travels through JSON.stringify, so
+    // literal `"` in the message becomes `\"` in stdout — match around it instead.
+    contains: "for spec 001 (tier 2)",
+  },
+  {
+    name: "guard-pr: refuses with an unresolved finding in the review",
+    setup: () => {
+      git("checkout", "-qB", "feat/001-thing");
+      write("docs/specs/001-thing/notes.md", "## Review — spec 001\nAC-001 ❌ no test\n");
+    },
+    ...hook("guard-pr.mjs", { tool_name: "Bash", tool_input: { command: "gh pr create --fill" } }),
+    expect: 0,
+    contains: "unresolved",
+  },
+  {
+    name: "guard-pr: allows once the review is clean",
+    setup: () => {
+      git("checkout", "-qB", "feat/001-thing");
+      write("docs/specs/001-thing/notes.md", "## Review — spec 001\nAC-001 ✅ traced\n");
+    },
+    ...hook("guard-pr.mjs", { tool_name: "Bash", tool_input: { command: "gh pr create --fill" } }),
+    expect: 0,
+    notContains: "permissionDecision",
+  },
+  {
+    name: "guard-pr: allows on a branch that doesn't match the spec convention",
+    setup: () => git("checkout", "-qB", "misc-fix"),
+    ...hook("guard-pr.mjs", { tool_name: "Bash", tool_input: { command: "gh pr create --fill" } }),
+    expect: 0,
+    notContains: "permissionDecision",
+  },
+  {
+    name: "guard-pr: ignores non-PR bash commands entirely",
+    setup: () => git("checkout", "-qB", "feat/001-thing"),
+    ...hook("guard-pr.mjs", { tool_name: "Bash", tool_input: { command: "npm test" } }),
+    expect: 0,
+    notContains: "permissionDecision",
+  },
+
+  // --- constitution-check ---------------------------------------------------
+  {
+    name: "constitution-check: every article has a row",
+    ...script("constitution-check.mjs", "docs/specs/001-thing"),
+    expect: 0,
+  },
+  {
+    name: "constitution-check: article 2 has no row",
+    setup: () => write("docs/specs/001-thing/plan.md",
+      "## Constitution gate\n| Article | Verdict | Note |\n| 1. No unauthenticated writes | ✅ | guarded |\n"),
+    ...script("constitution-check.mjs", "docs/specs/001-thing"),
+    expect: 1,
+    contains: "no row for article(s) 2",
+  },
+  {
+    name: "constitution-check: no gate section at all",
+    setup: () => write("docs/specs/001-thing/plan.md", "## Approach\nsomething\n"),
+    ...script("constitution-check.mjs", "docs/specs/001-thing"),
+    expect: 1,
+    contains: 'no "## Constitution gate" section',
   },
 ];
 

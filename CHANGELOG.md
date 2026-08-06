@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.8.0
+
+Three additions, closing the gaps a second self-review round named explicitly:
+the piece of the harness that still depended on memory, the checklist an agent
+could fill in dishonestly with nothing checking it, and the fact that every
+release left already-organized repositories a little more behind with no way
+for them to discover it.
+
+- **`spec-reviewer` is no longer optional by convention.** `implement-spec` has
+  always said to run it before opening a PR; nothing enforced that sentence.
+  `guard-pr.mjs` reads the branch name for the spec id — the existing
+  `<type>/<id>-<slug>` convention exists specifically so this is possible — and
+  refuses `gh pr create` on a tier ≥ 2 branch until `notes.md` has a `## Review`
+  section with no unresolved `❌` in it. The agent that wrote the code still
+  cannot grade it; now that rule has a mechanism behind it instead of a
+  sentence. Escape hatch: `ARCHITECT_ALLOW_UNREVIEWED_PR=1`.
+- **`constitution-check.mjs`.** A plan's "Constitution gate" table is filled in
+  by an agent reasoning about its own plan — exactly the self-grading this
+  plugin distrusts everywhere else. The script proves the mechanical half:
+  every article in `docs/constitution.md` has a row in the table, so no article
+  was silently skipped. It cannot judge whether a ✅ was earned — that stays
+  with `spec-reviewer` and the human. Deliberately not wired into `quality.yml`:
+  CI has no reliable way to know which of possibly several in-progress specs a
+  given push belongs to, and guessing wrong would flag the wrong plan. Runs on
+  demand from `plan-implementation` and `spec-reviewer`, where the caller
+  already knows.
+- **`/upgrade`** and the `upgrade-harness` skill. `organize-repository` already
+  promised "read `.architect.json` first, propose only the delta" for a second
+  run — this is that promise without repeating the full audit. It diffs the
+  repo's `architectVersion` against the installed plugin's version, reads
+  `CHANGELOG.md` for what changed, and works through a maintained table of
+  concrete existence checks for every migration since 0.6.0. `.architect.json`
+  gained `stageVersions`, tracking which plugin version last touched each
+  stage — `stagesApplied` alone cannot distinguish a repo whose stage K is
+  current from one still running 0.7.0's copy with no ledger wiring.
+  `evolve-architect` now requires a new row in this table for any change that
+  touches a file a repository already has a copy of, or repositories organized
+  by an earlier version stay stale with nothing to notice.
+
+`evals/run.mjs` grew twelve cases for the two new gates — including the review
+guard's four states (no notes file, unresolved finding, clean, branch that
+doesn't match the convention) and the constitution check's three (complete,
+missing a row, no gate section at all). 37/37 confirmed. The 1050-token
+resident-cost figure from 0.7.1 is now ~1180: two more skills, one more
+command. `context-budget.mjs`'s own plugin-overhead constant was updated to
+match — the alternative was shipping a script whose stated purpose is
+catching drift while itself already drifted from the number it claims.
+
 ## 0.7.1
 
 Self-review of the 0.7.0 branch after merge, on a fresh branch, looking

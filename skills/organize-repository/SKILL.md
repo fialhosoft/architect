@@ -208,8 +208,8 @@ changed in one place instead of chased through four.
 
 ```jsonc
 {
-  "architectVersion": "0.7.0",
-  "lastRun": "2026-08-04",
+  "architectVersion": "0.8.0",
+  "lastRun": "2026-08-05",
 
   // Detected once — see references/ecosystems.md. Every template reads these
   // instead of hardcoding a package manager, which is what keeps one set of
@@ -240,6 +240,13 @@ changed in one place instead of chased through four.
     "database": { "provider": "neon", "isolation": "branch-per-pr" }
   },
   "stagesApplied": ["I", "A", "B", "J", "C", "K", "D"],
+  // Which plugin version last (re)applied each stage — not just whether it was
+  // applied once. A bugfix release can change stage K's templates without
+  // introducing a new stage letter; without a per-stage version, /upgrade has
+  // no way to know K's copy here predates the fix. Set to architectVersion the
+  // moment a stage is applied or re-applied; never hand-edited otherwise.
+  "stageVersions": { "I": "0.6.0", "A": "0.6.0", "B": "0.6.0", "J": "0.6.0",
+                      "C": "0.6.0", "K": "0.7.1", "D": "0.6.0" },
   "stagesDeclined": ["F"],
   "manualSetupPending": ["NEON_API_KEY", "VERCEL_TOKEN"]
 }
@@ -257,6 +264,13 @@ Where the ecosystem has no equivalent of a column, leave it out. Do not invent a
 On a later run, read this file first. Report what changed since, and propose
 only the delta. **Never regenerate a file the human has since edited** — diff it,
 show them, and ask.
+
+**This is also what makes a targeted upgrade possible without repeating the
+full audit.** See the `upgrade-harness` skill (`/upgrade`) — it diffs
+`architectVersion` and `stageVersions` against the plugin's own version and
+`CHANGELOG.md`, and proposes only what changed, the same delta-only promise this
+section already makes for a second `/organize` run, just without re-running
+phase 1.
 
 ## Phase 5 — Verify and hand off
 

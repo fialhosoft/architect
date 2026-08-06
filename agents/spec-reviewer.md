@@ -70,9 +70,12 @@ Distinguish honestly:
    ```bash
    node scripts/trace-check.mjs
    node scripts/spec-freshness.mjs
+   node scripts/constitution-check.mjs docs/specs/<this-spec>
    ```
 2. **Constitution.** Anything violating an article with no entry in the plan's
-   exception log. An exception that was taken and recorded is not a finding.
+   exception log. An exception that was taken and recorded is not a finding. The
+   script above only proves every article got a row — it cannot tell you whether
+   a ✅ was earned; that judgement is yours.
 3. **Production risk.** Destructive migration, unauthenticated write, secret read
    at module top level, N+1 in a hot path, a new environment variable not
    configured everywhere it is read.
@@ -116,3 +119,9 @@ Distinguish honestly:
 ### Nothing found in
 <what you checked and found clean — this is what makes the report trustworthy>
 ```
+
+The calling agent appends this whole block to the spec's `notes.md` under
+exactly this `## Review` heading — `guard-pr` looks for that heading before
+allowing `gh pr create` on a tier ≥ 2 branch. Keep the heading exactly
+`## Review`, and keep any unresolved finding marked with a literal `❌`: both
+strings are what the guard greps for.

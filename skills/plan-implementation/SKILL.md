@@ -58,6 +58,16 @@ the plan being wrong. Take the article seriously and find another approach.
 always shows green is not a gate — this is the same rule the plugin applies to CI
 checks, and it applies to a checklist an agent fills in about itself even harder.
 
+Prove the table is complete rather than trusting your own count of the articles:
+
+```bash
+node scripts/constitution-check.mjs docs/specs/<this-spec>
+```
+
+It cannot check whether a verdict is *right* — that is what `spec-reviewer` and
+the human are for — only that no article was silently skipped. A missing row is
+not a formatting slip; it means that article was never actually considered.
+
 ## 2. Write the plan
 
 Copy `templates/plan.md`. What earns its place:

@@ -6,7 +6,7 @@
     "gate (article 3). What this repo ships IS the templates, and they are",
     "verified by running them against a fixture before release."
   ],
-  "architectVersion": "0.7.1",
+  "architectVersion": "0.8.0",
   "lastRun": "2026-08-05",
 
   "ecosystem": { "kind": "node", "packageManager": "none" },
@@ -34,6 +34,7 @@
     "versioning": "manual-changelog"
   },
   "stagesApplied": ["I"],
+  "stageVersions": { "I": "0.6.0" },
   "stagesDeclined": [],
   "manualSetupPending": []
 }

@@ -200,11 +200,13 @@ const installed = existsSync(".claude/hooks")
 const knownIds = [
   "force-push", "push-to-production", "commit-on-production", "agent-merge",
   "recursive-delete", "read-dotenv", "discard-work", "tier-3-no-plan",
+  "unreviewed-pr", "unresolved-review-finding",
 ];
 const silent = knownIds.filter((id) => !denials.has(id));
 
-const gateScripts = ["trace-check", "spec-freshness", "env-contract", "context-budget"]
-  .filter((name) => existsSync(join("scripts", `${name}.mjs`)) && !gateFails.has(name));
+const gateScripts = [
+  "trace-check", "spec-freshness", "env-contract", "context-budget", "constitution-check",
+].filter((name) => existsSync(join("scripts", `${name}.mjs`)) && !gateFails.has(name));
 
 if (installed.length > 0 && silent.length > 0) {
   out.push(

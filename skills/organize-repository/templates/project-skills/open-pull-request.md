@@ -34,6 +34,11 @@ not an empty changeset.
 If the schema changed, confirm the migration is additive and say so in the
 description.
 
+If this branch implements a spec at tier ≥ 2, run the `spec-reviewer` subagent
+first and append its findings to the spec's `notes.md` under a `## Review`
+heading — `gh pr create` is refused otherwise, and finding that out after
+everything else here has already passed wastes the whole pre-flight.
+
 ## 2. Commit what is pending
 
 Follow the commit convention in the `develop-feature` skill. Before staging,

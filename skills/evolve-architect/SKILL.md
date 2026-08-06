@@ -40,6 +40,7 @@ skills/organize-repository/templates/            the generated files
 skills/write-spec · plan-implementation · implement-spec
     the work loop itself, and the spec/plan/tasks templates
 skills/record-learning/SKILL.md                  the ladder itself
+skills/upgrade-harness/SKILL.md                  the version-to-version migration table
 docs/constitution.md                             this plugin's own articles
 ```
 
@@ -61,6 +62,14 @@ Rules of placement:
 something.** Write the input it must reject and run it. A gate you have only
 watched pass is a gate you have not tested — which is article 1 applied to your
 own contribution.
+
+**If the change alters a template, script, hook or workflow a repository already
+has a copy of** — as opposed to something purely internal to this plugin's own
+repo, like `evals/` or these reference docs — **add a row to
+`skills/upgrade-harness/SKILL.md`'s migration table.** Without it, every
+repository organized by an earlier version stays on the old copy forever with no
+way to discover it, silently. This is the same failure `record-learning` names
+for a rule with no automated check: the gap where drift accumulates unnoticed.
 
 Prefer editing an existing section to adding a new one. Two sections on the same
 subject will disagree within a few months.
