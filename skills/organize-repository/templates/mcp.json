@@ -1,0 +1,25 @@
+{
+  "_comment": [
+    "TEMPLATE — copy to .mcp.json at the repository root, keeping ONLY the servers",
+    "for services this repository declares in .architect.json `services`.",
+    "",
+    "Every server here is the provider's own hosted endpoint, authenticated by",
+    "OAuth in the session (/mcp -> Authenticate). That is why this file can be",
+    "committed: it holds no credential. Never add an Authorization header or a",
+    "token here; if a server truly needs one, reference it as ${VAR} and keep the",
+    "value in the environment. manifest-check.mjs refuses a literal one.",
+    "",
+    "Endpoints taken from each provider's documentation on 2026-12-16; if one",
+    "fails to connect, check that provider's MCP page first. Neon's hosted",
+    "server is labelled preview by Neon; Cloudflare also offers product-specific",
+    "servers (observability, bindings) at *.mcp.cloudflare.com/mcp.",
+    "Playwright MCP is for the visual check on repositories with a web UI; it is",
+    "a local server (npx), not a hosted one."
+  ],
+  "mcpServers": {
+    "vercel": { "type": "http", "url": "https://mcp.vercel.com" },
+    "neon": { "type": "http", "url": "https://mcp.neon.tech/mcp" },
+    "cloudflare": { "type": "http", "url": "https://mcp.cloudflare.com/mcp" },
+    "playwright": { "command": "npx", "args": ["@playwright/mcp@latest"] }
+  }
+}

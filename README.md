@@ -68,7 +68,8 @@ month.
 **3 · Enforcement** — hooks that refuse rather than advise: force pushes and
 commits on the production branch, edits to tier-3 paths with no approved plan,
 a PR opened on a tier ≥ 2 spec with no `spec-reviewer` findings recorded, and a
-`Stop` gate that will not let the turn end on unverified work. Each one bounded,
+`Stop` gate that will not let the turn end on unverified work — nor, in a repo
+with a UI, on a screen nobody looked at since it changed. Each one bounded,
 each one with a CI counterpart, each one failing open when it cannot read its
 own rules.
 
@@ -80,6 +81,14 @@ second script, `constitution-check`, closes the matching gap one layer up: it
 proves every article in the constitution got a row in the plan's gate table —
 not that the verdict was right, only that no article was silently skipped while
 an agent filled in a checklist about its own plan.
+
+**Readable from outside.** `.architect.json` also names the services a repo
+runs on (Vercel, Neon, Cloudflare, WordPress — by id, never by token), its
+URLs and its architecture diagram, so a dashboard can show every repository's
+state by reading it live. `manifest-check` keeps that interface honest in CI;
+`.mcp.json` gives the agent the providers' own OAuth servers;
+`.claude/launch.json` lets it start the app and look. See
+`references/manifest.md`.
 
 ## The drift gate
 
@@ -180,7 +189,7 @@ agents/
   auditor.md             read-only scorecard across eleven axes
   spec-reviewer.md       fresh-context review against the spec
 commands/                /audit /organize /spec /plan /implement /report /upgrade
-evals/run.mjs            37 cases proving each shipped gate refuses what it claims
+evals/run.mjs            58 cases proving each shipped gate refuses what it claims
 docs/constitution.md     this plugin's own — it follows its advice
 ```
 

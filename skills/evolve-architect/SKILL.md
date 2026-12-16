@@ -35,8 +35,9 @@ skills/organize-repository/references/audit.md   what to look for
     versioning.md · testing.md · project-skills.md
     spec-driven.md      the work loop and the drift gates
     enforcement.md      hooks, and the rules they must obey
+    manifest.md         .architect.json as an interface, .mcp.json, launch.json
 skills/organize-repository/templates/            the generated files
-    hooks/ · scripts/ · workflows/ · project-skills/
+    hooks/ · scripts/ · workflows/ · project-skills/ · org-github/
 skills/write-spec · plan-implementation · implement-spec
     the work loop itself, and the spec/plan/tasks templates
 skills/record-learning/SKILL.md                  the ladder itself

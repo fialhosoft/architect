@@ -37,7 +37,16 @@ denial message what the escape is.
 | `PreToolUse(Edit\|Write)` | `guard-edit.mjs` | editing a tier-3 path with no human-approved plan |
 | `PostToolUse(…)` | `track-work.mjs` | (bookkeeping) records when code changed and when verification last passed |
 | `PostToolUseFailure` | `record-failure.mjs` | the same failure recurring unnoticed — see the ledger below |
-| `Stop` | `stop-verify.mjs` | **reporting work as done when it was never verified** |
+| `Stop` | `stop-verify.mjs` | **reporting work as done when it was never verified** — and, where `ui.paths` is declared, reporting a UI change as working when nobody looked at the screen |
+| `Stop`, `SessionEnd` | `emit-event.mjs` | (bookkeeping, **off unless `ARCHITECT_EVENTS_FILE` is set**) tells an external dashboard the moment work ends — see `manifest.md` |
+
+`track-work.mjs`'s matcher includes screenshot-capable MCP tools
+(`mcp__.*(computer|screenshot).*`): the built-in browser's and Chrome's
+`computer` tool with action `screenshot`/`zoom`, Playwright MCP's
+`browser_take_screenshot`. A UI edit sets `lastUiEditAt`; a screenshot sets
+`lastVisualAt`; an image saved under `ui.evidenceDir` counts too. The `Stop`
+gate blocks (bounded, the same two-strike counter) while the newest evidence is
+older than the newest UI edit. Escape hatch: `ARCHITECT_SKIP_VISUAL=1`.
 
 ## The event ledger
 
@@ -171,7 +180,12 @@ gitignored:
 .claude/.architect-state.json
 .claude/.architect-events.jsonl
 .claude/settings.local.json
+.claude/evidence/
 ```
+
+`.claude/evidence/` holds the screenshots the visual check accepts. They are
+proof for this session, not documentation: the ones worth keeping go into the
+PR's Screenshots section.
 
 `.claude/.architect-state.json` holds the two timestamps the `Stop` gate
 compares. `.claude/.architect-events.jsonl` is the event ledger every guard and

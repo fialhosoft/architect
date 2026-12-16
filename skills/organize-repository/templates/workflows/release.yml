@@ -111,7 +111,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          node .github/scripts/extract-changelog.mjs "$VERSION" > /tmp/notes.md
+          node scripts/extract-changelog.mjs "$VERSION" > /tmp/notes.md
           [ -s /tmp/notes.md ] || echo "Release v$VERSION" > /tmp/notes.md
           gh release create "v$VERSION" --title "v$VERSION" --notes-file /tmp/notes.md
 
@@ -132,7 +132,7 @@ jobs:
       # "Deployed" is not "working". This asserts the app responds, is on the
       # production database, and is serving this release.
       - name: Verify production
-        run: node .github/scripts/smoke-test.mjs "${{ vars.PRODUCTION_URL || steps.deploy.outputs.url }}"
+        run: node scripts/smoke-test.mjs "${{ vars.PRODUCTION_URL || steps.deploy.outputs.url }}"
         env:
           HEALTH_SECRET: ${{ secrets.HEALTH_SECRET }}
           EXPECTED_DB_ENDPOINT: ${{ steps.expected.outputs.endpoint }}

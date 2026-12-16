@@ -1,0 +1,54 @@
+# TEMPLATE — translate the visible text to the repository's language; keep the
+# field ids. Copy to .github/ISSUE_TEMPLATE/idea.yml (name it ideia.yml in a
+# Portuguese repository — the filename is not read by anything).
+#
+# An idea becomes work only when it has acceptance criteria someone can check.
+# Asking for them HERE, when the idea is written, is what lets an agent pick the
+# issue up later without guessing — and lets write-spec turn the criteria into
+# AC-ids instead of inventing them. The `agente:aprovada` label is deliberately
+# NOT applied by this form: approval is a human act, after reading it.
+name: Idea
+description: Something this project should do, with how we will know it is done
+labels: []
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is wrong or missing today, from the user's point of view.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Idea
+      description: What should change. One paragraph; the how belongs in the spec.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: |
+        One per line, each something a test or a screenshot can prove.
+        WHEN <trigger> THE SYSTEM SHALL <response>.
+      placeholder: |
+        - WHEN a resident opens the page THE SYSTEM SHALL show today's bookings.
+        - IF the slot is taken THE SYSTEM SHALL refuse the booking with a message.
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+      description: What someone might expect from this and will not get.
+  - type: dropdown
+    id: tier
+    attributes:
+      label: Tier (best guess)
+      description: The reviewer sets the nivel:N label; this is only the author's guess.
+      options:
+        - "0 — trivial"
+        - "1 — small"
+        - "2 — needs a spec"
+        - "3 — needs an approved plan"

@@ -57,13 +57,20 @@ Nothing from `.env*`, build output, or generated directories. If any appear,
 git push -u origin "$(git branch --show-current)"
 
 gh pr create --base {{TARGET_BRANCH}} --title "<type>: <short summary>" --body "$(cat <<'EOF'
-## What changes
+## Summary
 
 <one or two sentences, from the user's point of view>
 
-## How to validate
+## How to test
 
 <steps in the preview environment, or "covered by tests X and Y">
+
+## Screenshots
+
+<for a UI change: what the screen looks like now — the preview URL plus the
+capture paths, or "no UI change">
+
+Closes #<issue>
 
 ## Checklist
 
@@ -74,6 +81,13 @@ gh pr create --base {{TARGET_BRANCH}} --title "<type>: <short summary>" --body "
 EOF
 )"
 ```
+
+`Closes #N` links the issue and closes it on merge — that is how a dashboard
+knows the idea shipped. Leave the line out only when there is no issue; never
+point it at an issue this PR does not fully resolve (use `Refs #N` then).
+Screenshots cannot be uploaded by `gh`; list the files under `.claude/evidence`
+and the preview URL, and tell the human to drag the images in if the PR needs
+them inline.
 
 Fill the checklist honestly. An unchecked box with an explanation is useful; a
 checked box that is not true is worse than no template.

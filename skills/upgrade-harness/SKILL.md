@@ -66,8 +66,16 @@ belongs to.
 | 0.7.1 | `grep -q _ledger scripts/trace-check.mjs` | Re-copy the four gate scripts — they gained `gate-fail` ledger writes |
 | 0.7.1 | `grep -q cwd.*projectDir .claude/hooks/session-start.mjs` | Re-copy `session-start.mjs` and `guard-bash.mjs` — cwd fix |
 | 0.7.1 | In the applied-stages list, L was applied at an earlier `stageVersions` entry than E or G | Nothing to *change* — confirm no `.github/workflows/**` edit is currently blocked by a guard with no plan; if so, `ARCHITECT_ALLOW_TIER3=1` once, by hand, to finish this very upgrade |
+| 0.9.0 | `test -f scripts/extract-changelog.mjs` where `release.yml` exists; `grep -q "node scripts/smoke-test" .github/workflows/*.yml` | Copy `extract-changelog.mjs` (release.yml called it with nothing installing it); point the smoke-test steps at `scripts/` where the script actually is — `references/cicd.md` script table |
+| 0.9.0 | `.architect.json` has `services`/`urls`/`docs` keys for what the repo runs on | Apply stage M — `references/manifest.md`. Fill only values the repo proves; no `services` key at all when there are none |
+| 0.9.0 | `test -f scripts/manifest-check.mjs` and `grep -q manifest-check .github/workflows/quality.yml` | Copy it in, add the Manifest step to `quality.yml`, run it — `references/cicd.md` |
+| 0.9.0 | Web UI only: `test -f .claude/launch.json` and `.architect.json` has `ui.paths` | Stage M's launch config + `ui` block; copy `capture-screen.mjs`; add `.claude/evidence/` to `.gitignore` — `references/testing.md` "Looking at the screen" |
+| 0.9.0 | `grep -q emit-event .claude/settings.json`, `grep -q lastUiEditAt .claude/hooks/track-work.mjs`, `grep -q needsVisual .claude/hooks/stop-verify.mjs` | Re-copy `track-work.mjs`, `stop-verify.mjs`, add `emit-event.mjs`; update the PostToolUse matcher and add the Stop/SessionEnd entries from `templates/settings.json` — `references/enforcement.md` |
+| 0.9.0 | `test -f .mcp.json` when `services` names vercel, neon or cloudflare | Add the official servers from `templates/mcp.json` — no credentials — `references/manifest.md` |
+| 0.9.0 | `test -f .github/labels.json -a -f .github/ISSUE_TEMPLATE/idea.yml` (or its translated name); PR template has `Closes #` | Stage D additions — `references/git-flow.md` "Labels and issues". `sync-labels.mjs --apply` only with the human's yes |
+| 0.9.0 | `docs.architecture` set and `grep -q '```mermaid' <that file>` | Write it from `templates/docs/architecture.md` — `references/manifest.md` |
 
-The last row is not academic: if this repository hit the ordering bug this
+The 0.7.1 ordering row is not academic: if this repository hit the ordering bug this
 skill's own migration is trying to fix, applying stage L's updated files is
 itself an edit that guard might currently refuse. Fix workflows before hooks
 when both are due in the same pass, same as a fresh `/organize` would now.

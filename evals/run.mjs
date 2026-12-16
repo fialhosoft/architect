@@ -42,9 +42,18 @@ function git(...args) {
   return execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 }
 
+// Files cases create that are not part of the baseline. Restoring the baseline
+// alone would leave them behind, and a `.mcp.json` written by one case would
+// quietly become the premise of every manifest case after it.
+const EXTRAS = [
+  ".mcp.json", ".claude/launch.json", ".claude/evidence", ".claude/.architect-state.json",
+  "CHANGELOG.md", "docs/architecture.md", "events",
+];
+
 const restore = () => {
   for (const [path, content] of baseline) writeFileSync(join(root, path), content);
   rmSync(LEDGER, { force: true });
+  for (const extra of EXTRAS) rmSync(join(root, extra), { recursive: true, force: true });
   // Some cases check out a branch to exercise branch-name-sensitive guards
   // (guard-pr). Without resetting here, that branch would leak into every
   // case that runs after it, including ones that assume they're on main.
@@ -110,6 +119,36 @@ execFileSync("git", ["config", "user.email", "e@e.e"], { cwd: root });
 execFileSync("git", ["config", "user.name", "e"], { cwd: root });
 execFileSync("git", ["add", "-A"], { cwd: root });
 execFileSync("git", ["commit", "-qm", "base"], { cwd: root });
+
+// ---------------------------------------------------------------- helpers for 0.9.0 cases
+
+const STATE = join(root, ".claude", ".architect-state.json");
+const readState = () => (existsSync(STATE) ? JSON.parse(readFileSync(STATE, "utf8")) : {});
+const writeState = (state) => write(".claude/.architect-state.json", JSON.stringify(state));
+
+/** A manifest that passes manifest-check, with `overrides` merged on top. An
+ *  override of `undefined` deletes the key. Written fresh per case, so no case
+ *  inherits another's services. */
+function writeManifest(overrides = {}) {
+  const base = {
+    architectVersion: "0.9.0",
+    commands: { verify: "make check" },
+    productionBranch: "main",
+    specs: { dir: "docs/specs", archive: "docs/specs/archive" },
+    tests: { globs: ["**/*.test.ts"] },
+    services: { vercel: { projectId: "prj_abc123", teamId: "team_xyz" },
+                neon: { projectId: "silent-tree-12345678" } },
+    urls: { production: "https://app.example.com", preview: "https://app-git-{branch}.vercel.app" },
+    docs: { architecture: "docs/architecture.md" },
+    ui: { paths: ["src/ui/**"] },
+  };
+  const merged = { ...base, ...overrides };
+  for (const [k, v] of Object.entries(overrides)) if (v === undefined) delete merged[k];
+  write(".architect.json", JSON.stringify(merged, null, 2));
+  if (!existsSync(join(root, "docs/architecture.md"))) {
+    write("docs/architecture.md", "# Architecture\n\n```mermaid\nflowchart LR\n  a --> b\n```\n");
+  }
+}
 
 // ---------------------------------------------------------------- cases
 
@@ -346,12 +385,206 @@ const cases = [
     expect: 1,
     contains: 'no "## Constitution gate" section',
   },
+  // --- manifest-check -----------------------------------------------------
+  {
+    name: "manifest-check: a complete manifest is consistent",
+    setup: () => writeManifest(),
+    ...script("manifest-check.mjs"),
+    expect: 0,
+  },
+  {
+    // The typo case is the reason the check exists: nothing here breaks, the
+    // project just vanishes from the dashboard reading `services`.
+    name: "manifest-check: a misspelled service key",
+    setup: () => writeManifest({ services: { vercell: { projectId: "prj_abc" } } }),
+    ...script("manifest-check.mjs"),
+    expect: 1,
+    contains: "services.vercell is not a known key",
+  },
+  {
+    name: "manifest-check: a non-https production url",
+    setup: () => writeManifest({ urls: { production: "http://app.example.com" } }),
+    ...script("manifest-check.mjs"),
+    expect: 1,
+    contains: "must be https",
+  },
+  {
+    name: "manifest-check: an architecture doc with no diagram",
+    setup: () => {
+      writeManifest();
+      write("docs/architecture.md", "# Architecture\n\nTo be written.\n");
+    },
+    ...script("manifest-check.mjs"),
+    expect: 1,
+    contains: "has no ```mermaid block",
+  },
+  {
+    name: "manifest-check: a connection string with a password in the manifest",
+    setup: () => writeManifest({ urls: { production: "https://app.example.com" },
+      services: { neon: { projectId: "postgres://u:hunter2@ep-x.neon.tech/db" } } }),
+    ...script("manifest-check.mjs"),
+    expect: 1,
+    contains: "a connection string with a password",
+  },
+  {
+    name: "manifest-check: a literal token in .mcp.json",
+    setup: () => {
+      writeManifest();
+      write(".mcp.json", JSON.stringify({ mcpServers: { vercel: { type: "http",
+        url: "https://mcp.vercel.com", headers: { Authorization: "Bearer abc123def456" } } } }));
+    },
+    ...script("manifest-check.mjs"),
+    expect: 1,
+    contains: "literal",
+  },
+  {
+    name: "manifest-check: a ${VAR} reference in .mcp.json is fine",
+    setup: () => {
+      writeManifest();
+      write(".mcp.json", JSON.stringify({ mcpServers: { vercel: { type: "http",
+        url: "https://mcp.vercel.com", headers: { Authorization: "Bearer ${VERCEL_TOKEN}" } },
+        neon: { type: "http", url: "https://mcp.neon.tech/mcp" } } }));
+    },
+    ...script("manifest-check.mjs"),
+    expect: 0,
+  },
+  {
+    name: "manifest-check: a remote MCP server with no type",
+    setup: () => {
+      writeManifest();
+      write(".mcp.json", JSON.stringify({ mcpServers: { neon: { url: "https://mcp.neon.tech/mcp" } } }));
+    },
+    ...script("manifest-check.mjs"),
+    expect: 1,
+    contains: "has a url but no",
+  },
+  {
+    name: "manifest-check: no .architect.json is BROKEN, not a finding",
+    setup: () => rmSync(join(root, ".architect.json")),
+    ...script("manifest-check.mjs"),
+    expect: 2,
+  },
+  {
+    name: "manifest-check: a failure is recorded in the event ledger",
+    setup: () => writeManifest({ urls: { production: "http://x.example.com" } }),
+    ...script("manifest-check.mjs"),
+    expect: 1,
+    ledgerContains: { kind: "gate-fail", signature: "manifest-check" },
+  },
+
+  // --- visual verification (track-work + stop-verify) ---------------------
+  {
+    name: "track-work: an edit under ui.paths records a UI edit",
+    setup: () => writeManifest(),
+    ...hook("track-work.mjs", { tool_name: "Edit", tool_input: { file_path: join(root, "src/ui/Button.tsx") } }),
+    expect: 0,
+    check: () => (readState().lastUiEditFile === "src/ui/Button.tsx" ? null : "no lastUiEditAt recorded"),
+  },
+  {
+    name: "track-work: a browser screenshot records that someone looked",
+    setup: () => writeManifest(),
+    ...hook("track-work.mjs", { tool_name: "mcp__Claude_Browser__computer", tool_input: { action: "screenshot" } }),
+    expect: 0,
+    check: () => (readState().lastVisualAt ? null : "no lastVisualAt recorded"),
+  },
+  {
+    name: "track-work: a non-screenshot browser action is not evidence",
+    setup: () => writeManifest(),
+    ...hook("track-work.mjs", { tool_name: "mcp__Claude_Browser__computer", tool_input: { action: "left_click" } }),
+    expect: 0,
+    check: () => (readState().lastVisualAt ? "a click was recorded as a screenshot" : null),
+  },
+  {
+    name: "stop-verify: blocks a verified UI change nobody looked at",
+    setup: () => {
+      writeManifest();
+      writeState({ lastEditAt: 1000, lastVerifyAt: 2000, lastUiEditAt: 1000, lastUiEditFile: "src/ui/Button.tsx" });
+    },
+    ...hook("stop-verify.mjs", {}),
+    expect: 0,
+    contains: "nobody has looked at the screen",
+  },
+  {
+    name: "stop-verify: allows once a screenshot was taken after the UI edit",
+    setup: () => {
+      writeManifest();
+      writeState({ lastEditAt: 1000, lastVerifyAt: 2000, lastUiEditAt: 1000, lastVisualAt: 1500 });
+    },
+    ...hook("stop-verify.mjs", {}),
+    expect: 0,
+    notContains: "block",
+  },
+  {
+    name: "stop-verify: a saved capture newer than the UI edit counts as evidence",
+    setup: () => {
+      writeManifest();
+      writeState({ lastEditAt: 1000, lastVerifyAt: 2000, lastUiEditAt: Date.now() - 60_000 });
+      write(".claude/evidence/home.png", "png");
+    },
+    ...hook("stop-verify.mjs", {}),
+    expect: 0,
+    notContains: "block",
+  },
+  {
+    name: "stop-verify: no visual requirement in a repo without ui.paths",
+    setup: () => {
+      writeManifest({ ui: undefined });
+      writeState({ lastEditAt: 1000, lastVerifyAt: 2000, lastUiEditAt: 1000 });
+    },
+    ...hook("stop-verify.mjs", {}),
+    expect: 0,
+    notContains: "block",
+  },
+
+  // --- emit-event -----------------------------------------------------------
+  {
+    name: "emit-event: off by default — writes nothing without ARCHITECT_EVENTS_FILE",
+    ...hook("emit-event.mjs", { hook_event_name: "Stop", session_id: "s1" }),
+    expect: 0,
+    check: () => (existsSync(join(root, "events")) ? "wrote an event while switched off" : null),
+  },
+  {
+    name: "emit-event: appends repo, branch and summary when switched on",
+    ...hook("emit-event.mjs", { hook_event_name: "SessionEnd", session_id: "s1" }),
+    env: { ARCHITECT_EVENTS_FILE: join(root, "events", "eventos.jsonl") },
+    expect: 0,
+    notContains: "{",
+    check: () => {
+      const file = join(root, "events", "eventos.jsonl");
+      if (!existsSync(file)) return "no events file written";
+      const line = JSON.parse(readFileSync(file, "utf8").trim().split("\n").pop());
+      const ok = line.event === "SessionEnd" && line.branch === "main" && line.summary === "base" && line.sessionId === "s1";
+      return ok ? null : `unexpected line: ${JSON.stringify(line)}`;
+    },
+  },
+
+  // --- extract-changelog ----------------------------------------------------
+  {
+    name: "extract-changelog: prints only the requested version",
+    setup: () => write("CHANGELOG.md", "# Changelog\n\n## 1.1.0\n\n- newer\n\n## 1.0.0\n\n- first release\n"),
+    ...script("extract-changelog.mjs", "v1.0.0"),
+    expect: 0,
+    contains: "- first release",
+    notContains: "newer",
+  },
+  {
+    name: "extract-changelog: a version with no section prints nothing and passes",
+    setup: () => write("CHANGELOG.md", "# Changelog\n\n## 1.0.0\n\n- first\n"),
+    ...script("extract-changelog.mjs", "2.0.0"),
+    expect: 0,
+    notContains: "first",
+  },
 ];
 
 // ---------------------------------------------------------------- runner
 
 let failed = 0;
 recording = false; // from here on, writes are case setup, not fixture
+
+// Never inherit the developer's own event sink: a machine with
+// ARCHITECT_EVENTS_FILE set (that is the point of the variable) would otherwise
+// receive the suite's fake events in the real dashboard feed.
+const { ARCHITECT_EVENTS_FILE: _ignored, ARCHITECT_SKIP_STOP: _s, ARCHITECT_SKIP_VISUAL: _v, ...baseEnv } = process.env;
 
 for (const testCase of cases) {
   restore();
@@ -364,7 +597,7 @@ for (const testCase of cases) {
       cwd: root,
       input: testCase.stdin ?? "",
       encoding: "utf8",
-      env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+      env: { ...baseEnv, CLAUDE_PROJECT_DIR: root, ...(testCase.env ?? {}) },
       stdio: ["pipe", "pipe", "pipe"],
     });
   } catch (error) {
@@ -379,6 +612,10 @@ for (const testCase of cases) {
   }
   if (testCase.notContains && output.includes(testCase.notContains)) {
     problems.push(`output unexpectedly contained "${testCase.notContains}"`);
+  }
+  if (testCase.check) {
+    const problem = testCase.check(output);
+    if (problem) problems.push(problem);
   }
   if (testCase.ledgerContains) {
     const events = ledger();
