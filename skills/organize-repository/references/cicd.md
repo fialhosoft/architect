@@ -105,6 +105,15 @@ Two constraints to state before recommending it, both from GitHub's rules:
 - Pin callers to a tag (`@v1`), never `@main`: otherwise one push to the shared
   repository changes every project's CI at once with no PR anywhere.
 
+**Decided for this plugin's own owner (2026-12-16):** the shared repository is
+`fialhosoft/.github`, **public**. The repositories that call it are spread over
+two accounts (`fialhosoft/*` and a personal account), so a private one would be
+unreachable from half of them. Being public, it must hold only generic files:
+no secret, no token, no personal e-mail, no name of a private repository —
+check `templates/org-github/` for exactly that before creating it, and keep
+project-specific values in each caller's `with:` block. It is created after
+this version is merged, from `templates/org-github/`, when the owner asks.
+
 The gate scripts still live in each repository (`scripts/*.mjs`) — the shared
 workflow runs them from the caller's checkout and fails when a named gate's
 script is missing, rather than skipping it.

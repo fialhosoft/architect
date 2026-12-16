@@ -3,6 +3,9 @@ TEMPLATE — the README of the owner's shared `.github` repository.
 organize-repository GENERATES these files; it never creates the remote
 repository. Creating it, choosing its visibility and moving the v1 tag are the
 owner's decisions. See references/cicd.md, "Shared workflows".
+If the repository will be public (fialhosoft/.github is), this file and the
+workflow must stay generic: no secret, token, personal e-mail or name of a
+private repository. Project-specific values go in each caller's `with:`.
 -->
 
 # .github — shared CI for {{owner}}'s repositories

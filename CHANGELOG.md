@@ -41,7 +41,9 @@ the app, look at the screen.
   explicitly named gates that fail when their script is missing. Generated,
   never pushed: creating that repository is the owner's call. `cicd.md` states
   GitHub's constraint up front — a private reusable workflow is callable only
-  by private repos of the same owner.
+  by private repos of the same owner. For fialhosoft the choice is made:
+  `fialhosoft/.github`, public (its callers live under two accounts), created
+  from these templates after the merge.
 - **`docs/architecture.md` template** with a Mermaid diagram drawn from the
   audit; the dashboard renders its first diagram.
 - **Issues and PRs the same everywhere.** `labels.json` (`agente:aprovada`,
