@@ -59,11 +59,64 @@ code.
 | Traceability | `quality.yml` | `trace-check.mjs` | stage K applied | `spec-driven.md` |
 | Environment contract | `quality.yml` | `env-contract.mjs` | always, stage C | `ecosystems.md` |
 | Context budget | `quality.yml` | `context-budget.mjs` | always, stage C | `project-skills.md` |
+| Manifest | `quality.yml` | `manifest-check.mjs` | always, stage C | `manifest.md` |
 | Archive shipped specs | `release.yml` | `archive-specs.mjs` | stage K applied | `spec-driven.md` |
+| Create GitHub Release | `release.yml` | `extract-changelog.mjs` | stage E applied | `versioning.md` |
+| Verify preview / production | `preview.yml`, `release.yml` | `smoke-test.mjs` | stage G applied | `environments-and-data.md` |
+
+`extract-changelog.mjs` and `smoke-test.mjs` were missing from this table until
+0.9.0, and `release.yml` called the first from 0.1.0 on with no stage installing
+it — every generated release pipeline failed at "Create GitHub Release" on its
+first real run. The table is only a checklist if every `node scripts/…` line in
+the templates appears in it.
 
 "Always, stage C" means: applied whenever `quality.yml` itself is generated, not
 conditional on any other stage — env var hygiene and a context ceiling are not
 spec-specific, they are baseline repository hygiene the same way lint is.
+
+## Shared workflows across repositories
+
+When one owner has several repositories organized by this plugin, `quality.yml`
+is the same file in all of them, and every fix to it has to be re-applied N
+times. The alternative is one copy in the owner's shared `.github` repository,
+called by tag:
+
+```yaml
+jobs:
+  quality:
+    uses: <owner>/.github/.github/workflows/quality.yml@v1
+    with: { node-version: "22", install: npm ci, test: npm test,
+            gates: "trace-check env-contract context-budget manifest-check" }
+```
+
+`templates/org-github/` holds that repository's files. **Generate them; never
+create the remote repository yourself** — its existence, visibility and the
+moment `v1` moves are the owner's decisions. Ask, and hand over the files.
+
+Two constraints to state before recommending it, both from GitHub's rules:
+
+- A reusable workflow in a **private** repository can be called only by private
+  repositories of the **same owner**, after enabling Settings → Actions →
+  General → Access on the shared repository. A user account's repositories
+  cannot call a private repository owned by an organization (or the reverse).
+  Check the owners with `git remote get-url origin` across the repos first; if
+  they differ, the shared repository has to be public — it contains no secret,
+  but say so and let the owner choose.
+- Pin callers to a tag (`@v1`), never `@main`: otherwise one push to the shared
+  repository changes every project's CI at once with no PR anywhere.
+
+**Decided for this plugin's own owner (2026-12-16):** the shared repository is
+`fialhosoft/.github`, **public**. The repositories that call it are spread over
+two accounts (`fialhosoft/*` and a personal account), so a private one would be
+unreachable from half of them. Being public, it must hold only generic files:
+no secret, no token, no personal e-mail, no name of a private repository —
+check `templates/org-github/` for exactly that before creating it, and keep
+project-specific values in each caller's `with:` block. It is created after
+this version is merged, from `templates/org-github/`, when the owner asks.
+
+The gate scripts still live in each repository (`scripts/*.mjs`) — the shared
+workflow runs them from the caller's checkout and fails when a named gate's
+script is missing, rather than skipping it.
 
 ## Concurrency
 

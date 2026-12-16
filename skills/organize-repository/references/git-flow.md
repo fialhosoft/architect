@@ -151,6 +151,31 @@ If the repo uses release-please or semantic-release, the commit convention is
 load-bearing — it determines the version bump — so document it as a rule, not a
 preference, and enforce it with a commit-lint check.
 
+## Labels and issues — the same in every repository
+
+Labels are only useful across repositories if the names are identical. A
+dashboard, or an agent looking for approved work, filters on exact names; the
+repository that spelled one differently silently drops out of every query.
+
+`templates/labels.json` is the standard set — copy it to `.github/labels.json`
+and run `node scripts/sync-labels.mjs` (dry run) then `--apply` once the human
+agrees, since it writes to GitHub:
+
+| Label | Meaning |
+| ----- | ------- |
+| `agente:aprovada` | a **human** approved this issue for an agent to implement. Nothing automated takes an issue without it |
+| `nivel:0` … `nivel:3` | the change's tier, the same scale as `.architect.json` `tiers` and the spec loop |
+
+The names are fixed identifiers, not prose: do not translate them per
+repository. The script never deletes labels — Dependabot's and a team's own
+stay.
+
+Ideas enter as issues from `templates/ISSUE_TEMPLATE/idea.yml`, which requires
+acceptance criteria in the WHEN … THE SYSTEM SHALL form. Asking at the moment
+the idea is written is what lets `write-spec` turn them into AC-ids later
+instead of inventing them, and what lets an agent pick the issue up without
+guessing. The form never applies `agente:aprovada`: approval is a human act.
+
 ## Pull request template
 
 The template exists to make the author check the things CI cannot. Every item
@@ -166,6 +191,10 @@ Good items are the ones tied to a real failure mode of *this* project:
 - [ ] If the schema changed, the migration is additive (see docs/DEPLOY.md)
 - [ ] If I added an env var, it is set in every environment that needs it
 ```
+
+Every template carries **Summary**, **How to test**, **Screenshots** (repos
+with a UI) and a `Closes #N` line: the link is how an issue closes on merge and
+how anything reading the issue tracker learns the idea shipped.
 
 Include a migration section forcing an explicit choice when the data model
 changes — see `environments-and-data.md` for the expand/contract wording.

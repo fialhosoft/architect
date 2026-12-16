@@ -125,6 +125,14 @@ agent may raise its own tier; it may never lower one. Tier 3 here is
    one takes down the version still serving traffic. See `docs/DEPLOY.md`.
 5. **The agent commits and opens the pull request; the human merges.** Never
    commit directly to `{{PRODUCTION_BRANCH}}`.
+6. **A UI change is not done until someone has looked at it.** Open the page —
+   the dev server in `.claude/launch.json` or the PR's preview — in the browser
+   tool, or save a capture with `node scripts/capture-screen.mjs <url>`, and
+   check what it shows before saying it works. Tests do not see a blank page or
+   a broken layout. The `Stop` hook refuses to end a turn on a change to
+   `ui.paths` with no screenshot since. <!-- delete for repos with no UI -->
+7. **Issues an agent may pick up carry `agente:aprovada`**, set by a human. The
+   `nivel:N` label is the tier. A PR that resolves an issue says `Closes #N`.
 
 ## Environments
 

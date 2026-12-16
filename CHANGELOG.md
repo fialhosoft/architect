@@ -1,5 +1,77 @@
 # Changelog
 
+## 0.9.0
+
+`.architect.json` becomes an interface read from outside the repository: a
+dashboard can show every organized project's state — services, URLs,
+architecture, what just changed — by reading each repo live instead of copying
+state into a second place that goes stale. Plus the agent-side pieces that
+make the same information usable inside a session: reach the services, start
+the app, look at the screen.
+
+- **Stage M — manifest and service access** (`references/manifest.md`). New
+  `.architect.json` fields: `services` (Vercel, Neon, Cloudflare, WordPress, by
+  identifier — never by token), `urls` (production, staging, preview with a
+  `{pr}`/`{branch}` placeholder), `docs.architecture`, and `ui` (which paths are
+  UI, where screenshots land). Stage M needs no secrets and joins the floor
+  (I, A, M, B, J).
+- **`manifest-check.mjs`**, in `quality.yml` and this repo's own verify. Fails
+  on an unknown key under `services`/`urls` (a typo hides the project from the
+  dashboard and breaks nothing here, which is why it needs a gate), non-https
+  URLs, a `docs` path that does not exist, an architecture doc with no
+  ```` ```mermaid ```` block, a credential anywhere in `.architect.json` or
+  `.mcp.json`, a remote MCP entry with no `"type"` (Claude Code reads it as
+  stdio and fails without saying why), and a `launch.json` configuration with
+  nothing to open.
+- **Visual verification.** `.claude/launch.json` (template) for web apps, so
+  the desktop app's built-in browser can start the dev server; a rule in
+  `AGENTS.md` that a UI change is not done until someone looked; and the `Stop`
+  gate now also refuses — bounded, same two strikes — to end a turn after an
+  edit under `ui.paths` with no screenshot since. Evidence is a screenshot tool
+  call (`track-work.mjs` now matches `mcp__.*(computer|screenshot).*`) or an
+  image under `ui.evidenceDir`, which the new `capture-screen.mjs` writes via
+  the Playwright CLI with no project dependency. Escape hatch:
+  `ARCHITECT_SKIP_VISUAL=1`. It proves someone looked, not that what they saw
+  was right; the PR's Screenshots section shows the human the same thing.
+- **`.mcp.json` template** with the providers' own hosted servers (Vercel,
+  Neon, Cloudflare; Playwright MCP for UI repos), OAuth in the session, so the
+  file holds no credential and can be committed.
+- **Shared workflows** (`templates/org-github/`): the quality gate as a
+  reusable workflow for an owner's `.github` repository, called by tag, with
+  explicitly named gates that fail when their script is missing. Generated,
+  never pushed: creating that repository is the owner's call. `cicd.md` states
+  GitHub's constraint up front — a private reusable workflow is callable only
+  by private repos of the same owner. For fialhosoft the choice is made:
+  `fialhosoft/.github`, public (its callers live under two accounts), created
+  from these templates after the merge.
+- **`docs/architecture.md` template** with a Mermaid diagram drawn from the
+  audit; the dashboard renders its first diagram.
+- **Issues and PRs the same everywhere.** `labels.json` (`agente:aprovada`,
+  `nivel:0`…`nivel:3`) synced by `sync-labels.mjs` (dry run by default, never
+  deletes); an "idea" issue form that requires acceptance criteria in EARS
+  form; the PR template and `open-pull-request` skill now carry Summary, How to
+  test, Screenshots and `Closes #N`.
+- **`emit-event.mjs`**, on `Stop` and `SessionEnd`: one JSONL line (repo,
+  remote with any embedded credential stripped, branch, head, last commit
+  subject, uncommitted count, session id) to the file in
+  `ARCHITECT_EVENTS_FILE`. Off unless that per-machine variable is set; the
+  path is personal and never goes in a committed file.
+- **Fix: `release.yml` called `extract-changelog.mjs` and no stage installed
+  it** — since 0.1.0, every generated release pipeline would fail at "Create
+  GitHub Release" on its first run. The script ships now, and the workflows'
+  `smoke-test.mjs` steps point at `scripts/`, where the template actually puts
+  it. `cicd.md`'s script checklist gained both rows.
+
+`evals/run.mjs` grew 21 cases: ten for `manifest-check` (including the typo,
+a connection string, a literal and a `${VAR}` header in `.mcp.json`, and exit
+2 with no manifest), seven for the visual gate across `track-work` and
+`stop-verify` (a click is not evidence; a saved capture is), two for
+`emit-event` (silent when off; the line's fields when on), two for
+`extract-changelog`. The suite now strips `ARCHITECT_EVENTS_FILE` from its
+environment so a machine with the dashboard switched on never receives fake
+events. 58/58 confirmed. No skill, agent or command was added, so the resident
+cost is unchanged.
+
 ## 0.8.0
 
 Three additions, closing the gaps a second self-review round named explicitly:

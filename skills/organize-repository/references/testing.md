@@ -81,6 +81,31 @@ causes, all avoidable:
 - **Real network.** Never in the fast suite.
 - **Randomness.** Seed it, and print the seed on failure.
 
+## Looking at the screen
+
+Tests assert what someone thought to assert. A UI change can pass every one and
+still render a blank page, an overlapping layout or the wrong copy — failures
+nobody writes a test for until after they ship. So for any repository with a
+web UI, "done" includes **looking**:
+
+- **Locally**: `.claude/launch.json` (stage M) names the dev server; the Claude
+  desktop app's built-in browser starts it and the agent takes a screenshot.
+- **Against the preview**: open the PR's preview URL in the browser tool, or
+  `node scripts/capture-screen.mjs <url>`, which saves a PNG under
+  `ui.evidenceDir` through the Playwright CLI with no dependency added to the
+  project. A preview behind deployment protection redirects to a login page
+  that answers 200 — capture the local server instead, or use the browser tool
+  where the human is signed in.
+
+Declare `ui.paths` in `.architect.json` and the `Stop` hook enforces it: a turn
+that changed a UI file with no screenshot since does not end quietly (see
+`enforcement.md`). The screenshot proves someone looked, not that what they saw
+was right — the agent still has to say what the screen shows, and the PR's
+Screenshots section shows the human the same thing.
+
+Visual regression suites (pixel diffs in CI) are a different, heavier tool:
+worth it for a design system, rarely for an app whose screens change weekly.
+
 ## Wiring into CI
 
 - The fast suite on every PR, inside the reusable quality workflow.

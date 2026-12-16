@@ -214,6 +214,17 @@ The axis where mistakes are unrecoverable. Be thorough.
     migrations. Migrations need a direct connection.
   - **Dependabot PRs**: run with a separate secret vault. Secrets from Actions
     arrive empty, so any workflow needing them must skip those PRs explicitly.
+- Is each hosted service **named** somewhere a machine can read — the project
+  ids in `.architect.json` `services`, the URLs in `urls`? Ids scattered across
+  workflow `vars.*` and a README answer the question for a human only. Absence
+  is a finding for stage M (`manifest.md`).
+- Can an agent reach those services without a token in a file? `.mcp.json`
+  with the providers' OAuth servers, or nothing — a committed token is a
+  critical finding, not a convenience.
+- Web UI: is there a `.claude/launch.json` an agent can start, and does any
+  rule or hook make someone look at the screen before a UI change is called
+  done? "Tests pass" is the only evidence most repos ask for, and tests do not
+  see a blank page.
 
 ## Axis 10 — Specification and traceability
 

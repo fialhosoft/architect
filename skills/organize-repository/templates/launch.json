@@ -1,0 +1,22 @@
+{
+  "_comment": [
+    "TEMPLATE — only for repositories with a web UI. Copy to .claude/launch.json.",
+    "Replace the command and port with the repository's REAL dev server — run it",
+    "once before writing this file. A launch config pointing at a script that does",
+    "not exist sends the agent's visual check to a blank error page.",
+    "",
+    "Why it exists: the agent can open this server in the browser built into the",
+    "Claude desktop app and look at the screen before saying a UI change works.",
+    "The Stop gate (ui.paths in .architect.json) refuses to end a turn on a UI",
+    "change nobody has looked at."
+  ],
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "{{app-name}}",
+      "runtimeExecutable": "{{npm}}",
+      "runtimeArgs": ["run", "{{dev}}"],
+      "port": 3000
+    }
+  ]
+}

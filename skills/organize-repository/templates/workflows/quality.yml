@@ -72,6 +72,13 @@ jobs:
       - name: Context budget
         run: node scripts/context-budget.mjs
 
+      # .architect.json is read by tools outside this repository (a dashboard
+      # reads services, urls and docs). A typo there breaks nothing here and
+      # silently hides the project there. Also refuses a credential committed
+      # in .architect.json or .mcp.json. See references/manifest.md.
+      - name: Manifest
+        run: node scripts/manifest-check.mjs
+
   # Include this job only when the project has a database with a migration
   # history. Delete it otherwise — an empty job that always passes trains
   # people to ignore the check list.

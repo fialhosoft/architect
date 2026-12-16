@@ -1,0 +1,110 @@
+# TEMPLATE for the owner's shared `.github` repository — NOT for a project repo.
+# Lives at <owner>/.github/.github/workflows/quality.yml and is called by every
+# project's ci.yml and release.yml:
+#
+#   jobs:
+#     quality:
+#       uses: <owner>/.github/.github/workflows/quality.yml@v1
+#       with:
+#         node-version: "22"
+#         install: npm ci
+#         lint: npm run lint
+#         typecheck: npm run typecheck
+#         test: npm test
+#         build: npm run build
+#         gates: trace-check env-contract context-budget manifest-check
+#
+# Why a shared copy at all: the per-repo quality.yml template is the same file
+# in every repository, and a fix to it (a new gate, a pinned action bump) then
+# has to be re-applied N times by /upgrade. Called from one place, a fix lands
+# once, by moving the tag.
+#
+# Why pinned to a tag and not @main: a push to the shared repo would otherwise
+# change every project's CI at once, with no PR in any of them. Moving `v1` is
+# a deliberate release; breaking changes get `v2`.
+#
+# ACCESS — checked before you rely on this (GitHub docs, 2026-12): a reusable
+# workflow in a PRIVATE repository can be called only by private repositories
+# of the SAME owner, after enabling Settings → Actions → General → Access on the
+# shared repo. Repositories of a different owner (a user account calling an
+# organization's repo) cannot call it unless the shared repo is public. Nothing
+# in this file is secret, so public is a reasonable choice — but it is the
+# owner's choice, not something to do silently.
+#
+# The command inputs are written by the CALLER's own committed workflow, not by
+# anyone opening a pull request, so substituting them into run: is not the
+# github.event.* injection the audit flags. Keep it that way: never pass PR
+# titles, bodies or branch names into these inputs.
+
+name: Quality (shared)
+
+on:
+  workflow_call:
+    inputs:
+      node-version: { type: string, default: "" }
+      python-version: { type: string, default: "" }
+      dotnet-version: { type: string, default: "" }
+      install: { type: string, default: "" }
+      lint: { type: string, default: "" }
+      typecheck: { type: string, default: "" }
+      test: { type: string, default: "" }
+      build: { type: string, default: "" }
+      # Space-separated names of scripts/<name>.mjs gate scripts to run. Named
+      # explicitly, never discovered: a gate that silently stops running when
+      # its file is renamed is the worst outcome this plugin names.
+      gates: { type: string, default: "env-contract context-budget manifest-check" }
+
+jobs:
+  verify:
+    name: Lint, types, tests, build and gates
+    runs-on: ubuntu-latest
+    steps:
+      # In a called workflow, checkout fetches the CALLER's repository.
+      - uses: actions/checkout@v5
+
+      - if: inputs.node-version != ''
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ inputs.node-version }}
+      - if: inputs.python-version != ''
+        uses: actions/setup-python@v6
+        with:
+          python-version: ${{ inputs.python-version }}
+      - if: inputs.dotnet-version != ''
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: ${{ inputs.dotnet-version }}
+
+      - name: Install dependencies
+        if: inputs.install != ''
+        run: ${{ inputs.install }}
+      - name: Lint
+        if: inputs.lint != ''
+        run: ${{ inputs.lint }}
+      - name: Types
+        if: inputs.typecheck != ''
+        run: ${{ inputs.typecheck }}
+      - name: Tests
+        if: inputs.test != ''
+        run: ${{ inputs.test }}
+      - name: Production build
+        if: inputs.build != ''
+        run: ${{ inputs.build }}
+
+      # A named gate whose script is missing FAILS (exit 2 semantics): the
+      # caller asked for it, so its absence is a broken pipeline, not a pass.
+      - name: Gates
+        env:
+          GATES: ${{ inputs.gates }}
+        run: |
+          status=0
+          for gate in $GATES; do
+            if [ ! -f "scripts/$gate.mjs" ]; then
+              echo "::error::gate '$gate' requested but scripts/$gate.mjs does not exist"
+              status=2
+              continue
+            fi
+            echo "── $gate"
+            node "scripts/$gate.mjs" || status=1
+          done
+          exit $status

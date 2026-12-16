@@ -17,7 +17,15 @@
     "Keep BOTH. Permissions give the fast, declarative first line; hooks close",
     "the gaps. And every hook check must ALSO exist as a CI check: hooks only",
     "protect a Claude Code session, and the repo has to be safe in every other",
-    "one too."
+    "one too.",
+    "",
+    "The PostToolUse matcher includes screenshot-capable MCP tools so the Stop",
+    "gate can tell whether anyone looked at the screen after a UI change.",
+    "emit-event.mjs does nothing unless ARCHITECT_EVENTS_FILE is set on the",
+    "machine (see references/manifest.md); it is wired here so that one",
+    "per-machine variable turns it on for every repository.",
+    "`sync-labels.mjs` is allowed only as a dry run; `--apply` writes to GitHub",
+    "and stays a prompt."
   ],
   "permissions": {
     "allow": [
@@ -39,6 +47,9 @@
       "Bash(node scripts/constitution-check.mjs:*)",
       "Bash(node scripts/harness-report.mjs:*)",
       "Bash(node scripts/archive-specs.mjs:*)",
+      "Bash(node scripts/manifest-check.mjs)",
+      "Bash(node scripts/capture-screen.mjs:*)",
+      "Bash(node scripts/sync-labels.mjs)",
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)",
@@ -112,7 +123,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Edit|Write|NotebookEdit|Bash",
+        "matcher": "Edit|Write|NotebookEdit|Bash|mcp__.*(computer|screenshot).*",
         "hooks": [
           {
             "type": "command",
@@ -141,6 +152,24 @@
             "command": "node",
             "args": [".claude/hooks/stop-verify.mjs"],
             "timeout": 60
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": [".claude/hooks/emit-event.mjs"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [".claude/hooks/emit-event.mjs"],
+            "timeout": 10
           }
         ]
       }

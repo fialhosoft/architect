@@ -5,9 +5,11 @@ A checklist nobody can fail teaches people to tick boxes without reading.
 
 Spec: <!-- docs/specs/NNN-slug, or "tier 0/1 — no spec" -->
 
-## What changes
+## Summary
 
 <!-- One or two sentences, from the point of view of whoever uses this. -->
+
+Closes #<!-- issue number; "Refs #N" if this PR does not fully resolve it; delete if there is no issue -->
 
 ## Acceptance criteria
 
@@ -24,9 +26,15 @@ Spec: <!-- docs/specs/NNN-slug, or "tier 0/1 — no spec" -->
 <!-- What a reviewer might expect and will not find. Carried from the spec, plus
      anything noticed and left alone during implementation. -->
 
-## How to validate
+## How to test
 
 <!-- Steps in the preview environment, or "covered by tests X and Y". -->
+
+## Screenshots
+
+<!-- Any UI change: drag the captures in here (before/after when it helps), or
+     write "no UI change". A reviewer cannot judge a screen from a diff. Delete
+     this section in repositories with no UI. -->
 
 ## Checklist
 

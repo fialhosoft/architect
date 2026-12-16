@@ -94,7 +94,7 @@ jobs:
           echo "Preview must be connected to: $endpoint"
 
       - name: Verify the preview responds and uses the PR's database
-        run: node .github/scripts/smoke-test.mjs "${{ steps.deploy.outputs.url }}"
+        run: node scripts/smoke-test.mjs "${{ steps.deploy.outputs.url }}"
         env:
           HEALTH_SECRET: ${{ secrets.HEALTH_SECRET }}
           EXPECTED_DB_ENDPOINT: ${{ steps.expected.outputs.endpoint }}

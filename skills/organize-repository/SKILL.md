@@ -52,7 +52,7 @@ conflicts with what the repo already does, raise it — do not silently comply.
 This skill runs long by nature. Four rules keep it from running expensively —
 they are not politeness, they change what you can still do at phase 5:
 
-1. **One reference at a time, when you reach its stage.** All eleven are ~22k
+1. **One reference at a time, when you reach its stage.** All twelve are ~24k
    tokens. The stage table in phase 4 exists so you never hold more than one.
 2. **Delegate the audit's reading.** On a repo above roughly 200 files, run
    phase 1 through the `auditor` subagent. It reads dozens of files and returns
@@ -139,6 +139,8 @@ so that `.architect.json` records stay comparable across plugin versions.
 ```
 I. Constitution — what the project is for, and its non-negotiables
 A. Agent instructions + project skills    (link to I; no infrastructure needed)
+M. Manifest + service access              (services/urls/docs/ui, .mcp.json,
+                                           launch.json, architecture diagram)
 B. Testing baseline + single verify command
 J. Spec-driven work loop + tiering        (the artifacts the next agent produces)
 C. Quality workflow (reusable) + PR gate
@@ -162,7 +164,7 @@ it.
 Let the human strike stages. A repo that only gets I, A and B is still much
 better off than one that got an ambitious plan nobody approved.
 
-**I, A, B and J are the floor.** They need no infrastructure, no secrets and no
+**I, A, M, B and J are the floor.** They need no infrastructure, no secrets and no
 platform features, so they apply to every repository including the ones where
 protection and preview environments are unavailable. If the human only has
 appetite for one thing, it is these.
@@ -183,6 +185,7 @@ Consult the reference for each stage as you reach it — do not preload them all
 | *all* | `references/ecosystems.md` — read once, before stage B |
 | I | `references/constitution.md` |
 | A | `references/project-skills.md` |
+| M | `references/manifest.md` |
 | B | `references/testing.md` |
 | J, K | `references/spec-driven.md` |
 | C, G | `references/cicd.md` |
@@ -208,8 +211,15 @@ changed in one place instead of chased through four.
 
 ```jsonc
 {
-  "architectVersion": "0.8.0",
-  "lastRun": "2026-08-05",
+  "architectVersion": "0.9.0",
+  "lastRun": "2026-12-16",
+
+  // Read by tools OUTSIDE this repo too (a dashboard) — see references/manifest.md
+  // for the full schema, which manifest-check.mjs enforces.
+  "services": { "vercel": { "projectId": "prj_…" }, "neon": { "projectId": "…" } },
+  "urls": { "production": "https://app.example.com" },
+  "docs": { "architecture": "docs/architecture.md" },
+  "ui": { "paths": ["src/app/**", "src/components/**"] },
 
   // Detected once — see references/ecosystems.md. Every template reads these
   // instead of hardcoding a package manager, which is what keeps one set of
@@ -239,13 +249,13 @@ changed in one place instead of chased through four.
     "versioning": "changesets",
     "database": { "provider": "neon", "isolation": "branch-per-pr" }
   },
-  "stagesApplied": ["I", "A", "B", "J", "C", "K", "D"],
+  "stagesApplied": ["I", "A", "M", "B", "J", "C", "K", "D"],
   // Which plugin version last (re)applied each stage — not just whether it was
   // applied once. A bugfix release can change stage K's templates without
   // introducing a new stage letter; without a per-stage version, /upgrade has
   // no way to know K's copy here predates the fix. Set to architectVersion the
   // moment a stage is applied or re-applied; never hand-edited otherwise.
-  "stageVersions": { "I": "0.6.0", "A": "0.6.0", "B": "0.6.0", "J": "0.6.0",
+  "stageVersions": { "I": "0.6.0", "A": "0.6.0", "M": "0.9.0", "B": "0.6.0", "J": "0.6.0",
                       "C": "0.6.0", "K": "0.7.1", "D": "0.6.0" },
   "stagesDeclined": ["F"],
   "manualSetupPending": ["NEON_API_KEY", "VERCEL_TOKEN"]

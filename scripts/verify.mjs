@@ -15,6 +15,10 @@ import { execFileSync } from "node:child_process";
 
 const steps = [
   ["Templates", "scripts/verify-templates.mjs"],
+  // The plugin's own .architect.json, through the same check every organized
+  // repository runs in CI. A plugin that ships a manifest schema and does not
+  // pass it is the first place the schema and its own example drift apart.
+  ["Own manifest", "skills/organize-repository/templates/scripts/manifest-check.mjs"],
   ["Gate behaviour", "evals/run.mjs"],
 ];
 

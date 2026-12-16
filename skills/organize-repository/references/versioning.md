@@ -74,7 +74,9 @@ Written for whoever consumes the software, not for the person who wrote the code
 
 Generate tags and GitHub Releases automatically, with the notes for that version
 extracted from the changelog. A GitHub Release is what makes "what shipped when"
-answerable from outside the repo, and it costs one workflow step.
+answerable from outside the repo, and it costs one workflow step. Copy
+`templates/scripts/extract-changelog.mjs` with `release.yml` — the workflow's
+"Create GitHub Release" step calls it, and it reads any `## <version>` heading.
 
 ## Release workflow ordering
 
