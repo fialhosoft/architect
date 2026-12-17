@@ -144,6 +144,7 @@ function walk(dir, files = []) {
 }
 
 const used = new Map(); // name -> first location
+const opaque = []; // places that hand the whole env object over
 for (const file of walk(".")) {
   const isShell = [".sh", ".bash", ".zsh"].includes(extname(file));
   const text = readFileSync(file, "utf8");
@@ -158,6 +159,28 @@ for (const file of walk(".")) {
         const line = text.slice(0, match.index).split("\n").length;
         used.set(name, `${relative(".", file).split(sep).join("/")}:${line}`);
       }
+    }
+  }
+  // Destructuring (`const { A, B: b } = ` + the env object) names its variables, just not
+  // with a dotted read. Without this a repo that destructures passes the gate
+  // while reading variables nobody declared.
+  if (/\.(?:[cm]?[jt]sx?)$/.test(file)) {
+    for (const match of text.matchAll(/\{([^{}]*)\}\s*=\s*process\.env\b/g)) {
+      const line = text.slice(0, match.index).split("\n").length;
+      for (const part of match[1].split(",")) {
+        const name = part.split(/[:=]/)[0].trim();
+        if (!/^[A-Z_][A-Z0-9_]*$/.test(name) || AMBIENT.has(name) || extraIgnored.has(name)) continue;
+        if (!used.has(name)) used.set(name, `${relative(".", file).split(sep).join("/")}:${line}`);
+      }
+    }
+    // The env object handed over whole (`env = <env>`, `f(<env>)`):
+    // what is read through it cannot be seen here. Say so instead of passing
+    // quietly; the fix is to read each variable by name in one place.
+    for (const match of text.matchAll(/process\.env\b(?!\s*[.[])/g)) {
+      const before = text.slice(Math.max(0, match.index - 40), match.index);
+      if (/\}\s*=\s*$/.test(before)) continue; // destructuring, handled above
+      const line = text.slice(0, match.index).split("\n").length;
+      opaque.push(`${relative(".", file).split(sep).join("/")}:${line}`);
     }
   }
 }
@@ -180,6 +203,14 @@ for (const { name, line, length } of withValues) {
     `::error file=${contractFile},line=${line}::${name} has a real-looking value ` +
       `(${length} chars) in a committed file. Declare the name and leave the value ` +
       `empty or an obvious placeholder — rotate it if it was a secret.`,
+  );
+}
+
+for (const where of opaque) {
+  console.log(
+    `::warning file=${where}::the env object is passed whole here, so the names read ` +
+      `through it are invisible to this gate. Read each variable by name ` +
+      `in one function and pass that around instead.`,
   );
 }
 

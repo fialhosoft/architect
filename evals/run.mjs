@@ -97,7 +97,10 @@ AC-002  IF it fails THE SYSTEM SHALL retry.
 write("src/thing/index.ts", "export const x = process.env.THING_URL;\n");
 write("src/thing/index.test.ts",
   "it('AC-001: responds', () => {});\nit('AC-002: retries', () => {});\n");
-write(".env.example", "THING_URL=\n");
+// smoke-test.mjs (stage G) reads its four variables by destructuring. Before
+// env-contract saw destructuring they went unchecked; a repo with that script
+// declares them like any other variable, so the fixture does too.
+write(".env.example", "THING_URL=\nEXPECTED_DB_ENDPOINT=\nEXPECTED_VERSION=\nHEALTH_SECRET=\nBYPASS_SECRET=\n");
 write("AGENTS.md", "# Fixture\n\nSmall on purpose.\n");
 write("docs/constitution.md", `# Constitution
 
@@ -195,6 +198,26 @@ const cases = [
     expect: 2,
     contains: "matched no files",
   },
+  {
+    // references/ecosystems.md recommends brace globs; the gate used to match
+    // the braces literally, find no tests and call the config broken.
+    name: "trace-check: brace globs like **/*.{test,spec}.ts match",
+    setup: () => write(".architect.json", JSON.stringify({
+      specs: { dir: "docs/specs", archive: "docs/specs/archive" },
+      tests: { globs: ["**/*.{test,spec}.{ts,tsx}"] },
+    })),
+    ...script("trace-check.mjs"),
+    expect: 0,
+  },
+  {
+    name: "trace-check: a second spec restarting at AC-001 is refused, with the next free id",
+    setup: () => write("docs/specs/002-again/spec.md",
+      "---\nid: 002\ntier: 2\nstatus: ready\n---\n```\nAC-001  WHEN x THE SYSTEM SHALL y.\n```\n"),
+    ...script("trace-check.mjs"),
+    expect: 2,
+    contains: "starting at AC-003",
+    teardown: () => rmSync(join(root, "docs/specs/002-again"), { recursive: true }),
+  },
 
   // --- env-contract -----------------------------------------------------
   { name: "env-contract: declared and read", ...script("env-contract.mjs"), expect: 0 },
@@ -205,6 +228,22 @@ const cases = [
     ...script("env-contract.mjs"),
     expect: 1,
     contains: "SECRET_TOKEN is read by the code but not declared",
+  },
+  {
+    name: "env-contract: destructured reads are seen",
+    setup: () => write("src/thing/index.ts",
+      "const { THING_URL, OTHER_KEY: other = 'x' } = process.env;\nexport { THING_URL, other };\n"),
+    ...script("env-contract.mjs"),
+    expect: 1,
+    contains: "OTHER_KEY is read by the code but not declared",
+  },
+  {
+    name: "env-contract: process.env passed whole is a warning, not silence",
+    setup: () => write("src/thing/index.ts",
+      "export const a = process.env.THING_URL;\nexport const env = process.env;\n"),
+    ...script("env-contract.mjs"),
+    expect: 0,
+    contains: "passed whole",
   },
   {
     name: "env-contract: ambient vars are not findings",
@@ -257,13 +296,20 @@ const cases = [
     ["gh pr merge 3 --squash", "Merging is the human"],
     ["rm -rf ./tmp", "Recursive force delete"],
     ["cat .env", "Reading .env blocked"],
+    ["bash <<EOF\nrm -rf /tmp/x\nEOF", "Recursive force delete"],
+    ["sh -c 'rm -rf x'", "Recursive force delete"],
+    ["cat <<EOF > a.txt\nhi\nEOF\nrm -rf ./tmp", "Recursive force delete"],
   ].map(([command, contains]) => ({
     name: `guard-bash: refuses \`${command}\``,
     ...hook("guard-bash.mjs", { tool_name: "Bash", tool_input: { command } }),
     expect: 0,
     contains,
   })),
-  ...["npm test", "git push origin feat/x", "gh pr create --fill", "rm dist/a.js"].map(
+  ...["npm test", "git push origin feat/x", "gh pr create --fill", "rm dist/a.js"
+    // A PR body or commit message that mentions the command is data, not a
+    // command: refusing it taught agents to route around the guard.
+    , "gh pr create --body-file - <<'EOF'\nnever run rm -rf here\nEOF"
+    , 'echo "drop the rm -rf from the script"'].map(
     (command) => ({
       name: `guard-bash: allows \`${command}\``,
       ...hook("guard-bash.mjs", { tool_name: "Bash", tool_input: { command } }),
@@ -384,6 +430,15 @@ const cases = [
     ...script("constitution-check.mjs", "docs/specs/001-thing"),
     expect: 1,
     contains: 'no "## Constitution gate" section',
+  },
+  {
+    // Principle 7: the repo's language wins. A pt-BR constitution titles the
+    // section "## Artigos"; the gate refused to run on it.
+    name: "constitution-check: a localized articles heading is read",
+    setup: () => write("docs/constitution.md",
+      "# Constituição\n\n## Artigos\n\n1. **Sem escrita anônima**: integridade.\n2. **Migração aditiva**: sem parada.\n"),
+    ...script("constitution-check.mjs", "docs/specs/001-thing"),
+    expect: 0,
   },
   // --- manifest-check -----------------------------------------------------
   {

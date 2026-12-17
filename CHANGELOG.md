@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.9.1
+
+Five gate fixes found by organizing a real pt-BR repository with 0.9.0. Each
+one made a gate refuse something it should accept, or accept something it
+should refuse; each now has an eval case.
+
+- **Brace globs work** in `trace-check`, `spec-freshness` and the hooks'
+  `_lib.mjs`. `references/ecosystems.md` recommends `**/*.{test,spec}.ts`, but
+  the glob matcher read the braces literally, matched nothing and reported a
+  broken config for the very pattern the plugin suggested.
+- **`trace-check` names the next free AC id** when two live specs declare the
+  same one, and `write-spec` now says ids are global across specs. A second
+  spec restarting at `AC-001` used to stop the gate with "renumber one" and no
+  hint of which number was free.
+- **`constitution-check` reads a localized articles heading** (`## Artigos`,
+  `## Artículos`, `## Artikel`, `## Articoli`). Principle 7 tells repos to keep
+  their own language; the gate then refused to run on the result.
+- **`guard-bash` stops refusing text that only mentions a delete.** A heredoc
+  body (a PR body, a file being written) and quoted arguments
+  (`git commit -m "..."`) are data. A heredoc into bash/sh/zsh/pwsh, `sh -c`,
+  `pwsh -Command` and `eval` still count as commands. The false positive was
+  teaching agents to route around the guard.
+- **`env-contract` sees destructured reads** (`const { A } = <env object>`) and
+  warns where the env object is passed whole, since nothing read through it
+  can be checked. This immediately found `smoke-test.mjs`'s four variables,
+  which no repo was declaring: see the upgrade row.
+
 ## 0.9.0
 
 `.architect.json` becomes an interface read from outside the repository: a
