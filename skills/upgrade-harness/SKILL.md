@@ -74,6 +74,10 @@ belongs to.
 | 0.9.0 | `test -f .mcp.json` when `services` names vercel, neon or cloudflare | Add the official servers from `templates/mcp.json` — no credentials — `references/manifest.md` |
 | 0.9.0 | `test -f .github/labels.json -a -f .github/ISSUE_TEMPLATE/idea.yml` (or its translated name); PR template has `Closes #` | Stage D additions — `references/git-flow.md` "Labels and issues". `sync-labels.mjs --apply` only with the human's yes |
 | 0.9.0 | `docs.architecture` set and `grep -q '```mermaid' <that file>` | Write it from `templates/docs/architecture.md` — `references/manifest.md` |
+| 0.9.1 | `grep -q globSource scripts/trace-check.mjs scripts/spec-freshness.mjs .claude/hooks/_lib.mjs` | Re-copy the three files; brace globs in `tests.globs` and `owns` start matching |
+| 0.9.1 | `grep -q duplicates scripts/trace-check.mjs` and `grep -q ARTICLE_HEADINGS scripts/constitution-check.mjs` | Re-copy both scripts |
+| 0.9.1 | `grep -q dropHeredocBodies .claude/hooks/guard-bash.mjs` | Re-copy `guard-bash.mjs`; if the repo added its own rules, port them over |
+| 0.9.1 | `grep -q opaque scripts/env-contract.mjs` | Re-copy `env-contract.mjs`, run it, and declare what it now finds. With `smoke-test.mjs` that is `EXPECTED_DB_ENDPOINT`, `EXPECTED_VERSION`, `HEALTH_SECRET`, `BYPASS_SECRET`: until declared, the gate fails CI |
 
 The 0.7.1 ordering row is not academic: if this repository hit the ordering bug this
 skill's own migration is trying to fix, applying stage L's updated files is

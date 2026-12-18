@@ -176,6 +176,12 @@ created:
 node scripts/smoke-test.mjs "$DEPLOY_URL"   # asserts db === EXPECTED_DB_ENDPOINT
 ```
 
+The script reads `EXPECTED_DB_ENDPOINT`, `EXPECTED_VERSION`, `HEALTH_SECRET` and
+`BYPASS_SECRET`. Declare all four in `.env.example` (empty values, a comment on
+what each one proves): `env-contract` reads destructured variables and fails on
+undeclared ones, and the declaration is what tells the next person the deploy
+job needs them.
+
 Do this on **production releases too** — the same check proves production is on
 the production database with this release's migrations applied. It converts "the
 deploy finished" into "the deploy works", which is the difference between a green

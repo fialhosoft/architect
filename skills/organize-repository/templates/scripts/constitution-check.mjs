@@ -84,15 +84,21 @@ if (planFile) {
 // ---------------------------------------------------------------- count both sides
 
 const constitution = readFileSync(constitutionFile, "utf8");
-const articlesSection = constitution.match(/^## Articles\b([\s\S]*?)(?=\n## |(?![\s\S]))/m)?.[1];
+// The heading follows the repo's language (decisions.language): a pt-BR
+// constitution says "## Artigos", and refusing it made the gate unusable in
+// exactly the repos that followed principle 7 and kept their own language.
+const ARTICLE_HEADINGS = ["Articles", "Artigos", "Artículos", "Artikel", "Articoli"];
+const articlesSection = constitution.match(
+  new RegExp(`^## (?:${ARTICLE_HEADINGS.join("|")})\\b([\\s\\S]*?)(?=\\n## |(?![\\s\\S]))`, "m"),
+)?.[1];
 if (!articlesSection) {
-  cannotRun(`${constitutionFile} has no "## Articles" section — is this the ` +
-    `real constitution or still the template?`);
+  cannotRun(`${constitutionFile} has no articles section (## ${ARTICLE_HEADINGS.join(" | ")}) — ` +
+    `is this the real constitution or still the template?`);
 }
 
 const articleNumbers = [...articlesSection.matchAll(/^(\d+)\.\s+\S/gm)].map((m) => Number(m[1]));
 if (articleNumbers.length === 0) {
-  cannotRun(`no numbered articles found under "## Articles" in ${constitutionFile}.`);
+  cannotRun(`no numbered articles found under the articles heading in ${constitutionFile}.`);
 }
 
 const plan = readFileSync(planFile, "utf8");

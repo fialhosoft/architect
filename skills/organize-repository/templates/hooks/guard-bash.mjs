@@ -23,8 +23,30 @@ if (!command.trim()) allow();
 
 const branch = config()?.productionBranch ?? "main";
 
+/**
+ * A heredoc body is data, not commands, unless it feeds a shell. Without this,
+ * `gh pr create --body-file - <<EOF` with a PR body that *mentions* a recursive
+ * delete was refused, and the agent learned to route around the guard instead
+ * of trusting it. A heredoc into bash/sh/zsh/pwsh is kept: there the body runs.
+ */
+function dropHeredocBodies(text) {
+  return text.replace(
+    /^([^\n]*?)<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\2([^\n]*)\n[\s\S]*?\n[ \t]*\3[ \t]*(?=\n|$)/gm,
+    (whole, head, _q, _tag, tail) =>
+      /(?:^|[\s|;&(])(?:bash|sh|zsh|dash|pwsh|powershell)(?:\.exe)?(?:\s|$)/.test(head) ? whole : `${head}${tail}`,
+  );
+}
+
+/**
+ * Quoted text is an argument, not a command: `git commit -m "drop the rm"`.
+ * Except when the quotes are handed to a shell (`sh -c '...'`, `eval "..."`):
+ * there they run, so they stay.
+ */
+const RUNS_ITS_ARGUMENT = /(?:^|[\s|;&(])(?:(?:bash|sh|zsh|dash)\s+-\w*c|(?:pwsh|powershell)(?:\.exe)?\s+(?:-\w+\s+)*-c(?:ommand)?|eval)\b/i;
+const withoutQuoted = (c) => (RUNS_ITS_ARGUMENT.test(c) ? c : c.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '""'));
+
 /** Split on shell separators so `cd x && git push` is inspected, not skipped. */
-const segments = command.split(/(?:&&|\|\||;|\n)/).map((s) => s.trim());
+const segments = dropHeredocBodies(command).split(/(?:&&|\|\||;|\n)/).map((s) => s.trim());
 
 const rules = [
   {
@@ -59,7 +81,7 @@ const rules = [
   },
   {
     id: "recursive-delete",
-    test: (c) => /\brm\s+(-[a-zA-Z]*[rR][a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*[rR])\b/.test(c),
+    test: (c) => /\brm\s+(-[a-zA-Z]*[rR][a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*[rR])\b/.test(withoutQuoted(c)),
     reason:
       "Recursive force delete blocked. Delete specific paths, or use " +
       "`git clean -nd` to see what would go first.",

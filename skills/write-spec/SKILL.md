@@ -123,6 +123,10 @@ Rules that matter:
 - **Ids are permanent.** `AC-003` means the same thing for the life of the repo.
   When a criterion is dropped, delete the id — do not renumber the others, and do
   not reuse the number. The ids are what the tests reference.
+- **Ids are global, not per spec.** A new spec continues from the highest id in
+  any spec, live or archived (`grep -rhoE '^\s*AC-[0-9]+' docs/specs | sort -V | tail -1`).
+  Two live specs that both start at `AC-001` make `trace-check` refuse to run,
+  because a test named `AC-001` could be proving either one.
 - **Observable from outside.** "THE SYSTEM SHALL validate correctly" is not a
   criterion; nobody can write the test. Name what the caller sees.
 - **One behaviour per id.** An `and` in the behaviour clause is usually two
