@@ -15,6 +15,7 @@
 // exists to fail fast and explain, not to be the only wall.
 
 import { execFileSync } from "node:child_process";
+import { isAbsolute, resolve } from "node:path";
 import { readInput, config, deny, allow, projectDir } from "./_lib.mjs";
 
 const input = await readInput();
@@ -46,7 +47,45 @@ const RUNS_ITS_ARGUMENT = /(?:^|[\s|;&(])(?:(?:bash|sh|zsh|dash)\s+-\w*c|(?:pwsh
 const withoutQuoted = (c) => (RUNS_ITS_ARGUMENT.test(c) ? c : c.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '""'));
 
 /** Split on shell separators so `cd x && git push` is inspected, not skipped. */
-const segments = dropHeredocBodies(command).split(/(?:&&|\|\||;|\n)/).map((s) => s.trim());
+const rawSegments = dropHeredocBodies(command).split(/(?:&&|\|\||;|\n)/).map((s) => s.trim());
+
+/**
+ * Where each segment runs, and the segment with git's global options removed.
+ *
+ * "Am I on the production branch?" has to be asked of the repository the command
+ * runs in, not of CLAUDE_PROJECT_DIR. Asking the project root refused every commit
+ * made from a worktree on a feature branch (the main checkout sits on main) and
+ * every commit in a second repository, and the agent learned `git -C` to get past
+ * it. So: start at the event's cwd, follow `cd`, honour `git -C <dir>`.
+ *
+ * Stripping `-C`, `-c` and friends also stops `git -C . push --force` from
+ * slipping past every `^git\s+push` rule.
+ */
+const unquote = (p) => p.replace(/^(["'])(.*)\1$/, "$2");
+const ARG = String.raw`("[^"]*"|'[^']*'|\S+)`;
+const GIT_GLOBAL = new RegExp(String.raw`^git((?:\s+(?:-C\s+${ARG}|-c\s+\S+|--git-dir=\S+|--work-tree=\S+|--no-pager|-P|--no-optional-locks))+)(?=\s|$)`);
+const segments = [];
+let dir = input.cwd ?? projectDir;
+for (const raw of rawSegments) {
+  const cd = raw.match(new RegExp(String.raw`^cd(?:\s+/d)?\s+${ARG}\s*$`));
+  if (cd) {
+    const target = unquote(cd[1]);
+    dir = isAbsolute(target) ? target : resolve(dir, target);
+    segments.push({ text: raw, dir });
+    continue;
+  }
+  const global = raw.match(GIT_GLOBAL);
+  if (global) {
+    let at = dir;
+    for (const m of global[1].matchAll(new RegExp(String.raw`-C\s+${ARG}`, "g"))) {
+      const target = unquote(m[1]);
+      at = isAbsolute(target) ? target : resolve(at, target);
+    }
+    segments.push({ text: `git${raw.slice(global[0].length)}`, dir: at });
+    continue;
+  }
+  segments.push({ text: raw, dir });
+}
 
 const rules = [
   {
@@ -67,7 +106,7 @@ const rules = [
   },
   {
     id: "commit-on-production",
-    test: (c) => /^git\s+(commit|cherry-pick|rebase|merge)\b/.test(c) && onProductionBranch(),
+    test: (c, at) => /^git\s+(commit|cherry-pick|rebase|merge)\b/.test(c) && onProductionBranch(at),
     reason:
       `You are on ${branch}. Committing here bypasses every check. ` +
       `Run \`git checkout -b <type>/<slug>\` first — the work is not lost.`,
@@ -103,14 +142,13 @@ const rules = [
   },
 ];
 
-function onProductionBranch() {
+function onProductionBranch(at) {
   try {
     return (
-      // cwd is explicit: the hook process's own cwd is not guaranteed to be
-      // the project root (subagents, worktrees), which is exactly why _lib.mjs
-      // resolves CLAUDE_PROJECT_DIR in the first place.
+      // Asked of the directory the command runs in (see `segments`), never of
+      // the hook process's own cwd, which is not guaranteed to be anything.
       execFileSync("git", ["branch", "--show-current"], {
-        cwd: projectDir,
+        cwd: at,
         encoding: "utf8",
         stdio: ["ignore", "pipe", "ignore"],
       }).trim() === branch
@@ -120,9 +158,9 @@ function onProductionBranch() {
   }
 }
 
-for (const segment of segments) {
+for (const { text, dir: at } of segments) {
   for (const rule of rules) {
-    if (rule.test(segment)) deny(rule.reason, rule.id);
+    if (rule.test(text, at)) deny(rule.reason, rule.id);
   }
 }
 

@@ -6,7 +6,7 @@
     "gate (article 3). What this repo ships IS the templates, and they are",
     "verified by running them against a fixture before release."
   ],
-  "architectVersion": "0.9.1",
+  "architectVersion": "0.9.2",
   "lastRun": "2026-12-16",
 
   "ecosystem": { "kind": "node", "packageManager": "none" },
