@@ -39,7 +39,7 @@ conflicts with what the repo already does, raise it — do not silently comply.
 4. **Additive and reversible.** Never rewrite a repo wholesale. Each stage lands
    separately and can be dropped without breaking the others.
 5. **Never touch production data or the default branch.** All work happens on
-   `chore/repo-organization`. You open a PR; the human merges.
+   `chore/repo-organization`. You open a PR; the human merges, or asks you to.
 6. **Never invent a secret.** You cannot set repository secrets, cloud tokens or
    database URLs. Generate the exact checklist and verify it later — do not
    pretend a value exists, and do not commit a placeholder that looks real.

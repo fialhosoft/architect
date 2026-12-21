@@ -32,7 +32,7 @@ denial message what the escape is.
 | Event | Script | Prevents |
 |-------|--------|----------|
 | `SessionStart` | `session-start.mjs` | starting blind: which change is in flight, what tier, what is still unanswered, is the tree clean |
-| `PreToolUse(Bash)` | `guard-bash.mjs` | force push, push to the production branch, committing on it, `gh pr merge`, `rm -rf`, printing `.env` |
+| `PreToolUse(Bash)` | `guard-bash.mjs` | force push, push to the production branch, committing on it, `rm -rf`, printing `.env` |
 | `PreToolUse(Bash)` | `guard-pr.mjs` | opening a PR for a tier ≥ 2 spec with no `spec-reviewer` findings recorded — the one piece of the harness that used to depend on memory |
 | `PreToolUse(Edit\|Write)` | `guard-edit.mjs` | editing a tier-3 path with no human-approved plan |
 | `PostToolUse(…)` | `track-work.mjs` | (bookkeeping) records when code changed and when verification last passed |

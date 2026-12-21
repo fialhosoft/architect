@@ -154,7 +154,7 @@ to a check so it can leave the text entirely.
    deleted by the first person who finds it inconvenient.
 6. **Additive and reversible.** Stages land independently.
 7. **Never touch production data or the default branch.** It works on a branch
-   and opens a PR; you merge.
+   and opens a PR; you merge, or ask Claude to.
 8. **Never invent a secret,** and never report a gate as configured when the
    platform refused it.
 9. **The repo's existing conventions win.**

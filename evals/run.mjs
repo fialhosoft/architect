@@ -293,7 +293,6 @@ const cases = [
     ["git push --force origin main", "Force push blocked"],
     ["git push origin HEAD:main", "Pushing to main blocked"],
     ["cd sub && git push -f", "Force push blocked"],
-    ["gh pr merge 3 --squash", "Merging is the human"],
     ["rm -rf ./tmp", "Recursive force delete"],
     ["cat .env", "Reading .env blocked"],
     ["bash <<EOF\nrm -rf /tmp/x\nEOF", "Recursive force delete"],
@@ -305,7 +304,7 @@ const cases = [
     expect: 0,
     contains,
   })),
-  ...["npm test", "git push origin feat/x", "gh pr create --fill", "rm dist/a.js"
+  ...["npm test", "git push origin feat/x", "gh pr create --fill", "gh pr merge 3 --squash", "rm dist/a.js"
     // A PR body or commit message that mentions the command is data, not a
     // command: refusing it taught agents to route around the guard.
     , "gh pr create --body-file - <<'EOF'\nnever run rm -rf here\nEOF"
