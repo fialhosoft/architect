@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.2
+
+- **The agent may merge when the user asks.** `guard-bash` no longer refuses
+  `gh pr merge` (the `agent-merge` rule is gone) and the settings template no
+  longer denies it. A hook cannot tell whether the user asked, so the rule
+  moved to the text: `AGENTS.md`, `open-pull-request` and `develop-feature`
+  now say the agent merges only on the user's request in the conversation,
+  never on its own initiative, and never with failing checks. Repos organized
+  before 0.9.2 keep the old guard until `/upgrade`.
+
 ## 0.9.1
 
 Five gate fixes found by organizing a real pt-BR repository with 0.9.0. Each

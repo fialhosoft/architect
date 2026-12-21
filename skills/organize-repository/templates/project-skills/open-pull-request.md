@@ -8,7 +8,7 @@ description: Commit, push and open a pull request for {{PROJECT_NAME}}, with pre
 # Open a pull request
 
 In this repository **you commit, push and open the pull request.** The user's
-only manual step is the merge.
+only decision is the merge: they merge, or ask you to.
 
 ## 1. Pre-flight
 
@@ -115,4 +115,5 @@ report an environmental failure as "the checks are green".
 
 Give the user: the PR URL, what changed and why, which tests cover it, whether
 there is a migration and whether it is additive, and the current check status.
-Then stop — **the merge is theirs.**
+Then stop. **Merge only if the user asks you to** in the conversation, with
+the checks green (`gh pr merge --squash`); never on your own initiative.

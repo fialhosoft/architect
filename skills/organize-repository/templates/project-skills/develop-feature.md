@@ -139,7 +139,7 @@ passes.**
 
 ## 8. Commit
 
-**You commit** — do not ask. The user's only manual step is merging.
+**You commit** — do not ask. The user merges, or asks you to merge.
 
 Two conditions, both required: verification passed, and you are not on
 `{{PRODUCTION_BRANCH}}`.

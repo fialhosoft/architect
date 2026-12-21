@@ -110,7 +110,7 @@ tier 0  →  just do it
 tier 1  →  branch → implement → verify → changeset → commit → PR
 tier 2  →  /spec → /plan → branch → /implement → verify → changeset → commit → PR
 tier 3  →  /spec → /plan → HUMAN APPROVES → /implement → … → PR
-                                                            →  YOU merge
+                                                            →  merge (you, or the agent when you ask)
 ```
 
 The tier is computed from the paths a change touches, in `.architect.json`. An
@@ -123,8 +123,9 @@ agent may raise its own tier; it may never lower one. Tier 3 here is
 3. **`{{VERIFY_COMMAND}}` must pass** before the task is considered done.
 4. **Migrations are always additive.** They run before the deploy; a destructive
    one takes down the version still serving traffic. See `docs/DEPLOY.md`.
-5. **The agent commits and opens the pull request; the human merges.** Never
-   commit directly to `{{PRODUCTION_BRANCH}}`.
+5. **The agent commits and opens the pull request. It merges only when the
+   human asks for it in the conversation**, never on its own initiative, and
+   never with failing checks. Never commit directly to `{{PRODUCTION_BRANCH}}`.
 6. **A UI change is not done until someone has looked at it.** Open the page —
    the dev server in `.claude/launch.json` or the PR's preview — in the browser
    tool, or save a capture with `node scripts/capture-screen.mjs <url>`, and
