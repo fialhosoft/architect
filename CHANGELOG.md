@@ -21,6 +21,7 @@ where bugs ship. Spec: `docs/specs/010-verification`.
   the PR's version so a missing fixture cannot fake a failure on base.
 - **`test-integrity.mjs`** (new gate, `pr-evidence.yml`). Per test file, base vs
   PR: deleted, fewer tests, a new skip/only/xfail marker, fewer assertions.
+  Knows JS/TS, pytest, Go, Rust, JUnit and xUnit/NUnit/MSTest.
   Fails until the PR body explains it under `## Test changes`; then warns, in
   the job summary, apart from the code's verdict. Changing the test instead of
   the code is the most reported way coding agents game a gate.
@@ -48,13 +49,13 @@ where bugs ship. Spec: `docs/specs/010-verification`.
 - **Fix: the upgrade table had no 0.9.2 row**, so `/upgrade` could not find
   repos still carrying the old `agent-merge` guard. Added, with the 0.10.0 rows.
 
-`evals/run.mjs` grew 27 cases (95 in all): twelve for fail-to-pass against
+`evals/run.mjs` grew 28 cases (96 in all): twelve for fail-to-pass against
 real `node:test` runs (proven, refused, suite fallback, `fix:` and plain "Fix"
 titles, no test, feature warning naming the file, dirty tree untouched,
 docs-only, a new fixture kept in place, leftover test output, e2e-only), eleven
 for test-integrity (including the false positives a review found: "should" in
 a renamed test, `model.fit(`, `regex.test(`, a non-ASCII file name, and the
-"Test changes" heading in Portuguese),
+"Test changes" heading in Portuguese, and xUnit's `[Fact(Skip = ...)]`),
 and guard-pr's verification checks (the "clean review" case now also needs a
 clean verification). The suite strips `BASE_REF`, `PR_TITLE`, `PR_BODY` and
 `GITHUB_*` from its environment so a developer's shell cannot decide a case.

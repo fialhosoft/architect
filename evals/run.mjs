@@ -975,6 +975,27 @@ const cases = [
     teardown: backToMain("feat/skip"),
   },
   {
+    name: "test-integrity: AC-106 xUnit [Fact(Skip = ...)] and lost Assert calls are seen",
+    setup: () => {
+      commitOn("ti-base", "main", {
+        "tests/RouteTests.test.ts":
+          "[Fact]\npublic void Adds() { Assert.Equal(4, Add(2, 2)); }\n[Fact]\npublic void Keeps() { Assert.True(ok); }\n",
+      });
+      commitOn("feat/cs", "ti-base", {
+        "tests/RouteTests.test.ts":
+          "[Fact]\npublic void Adds() { }\n[Fact(Skip = \"flaky\")]\npublic void Keeps() { Assert.True(ok); }\n",
+      });
+    },
+    ...script("test-integrity.mjs"),
+    env: { BASE_REF: "ti-base" },
+    expect: 1,
+    check: (out) =>
+      out.includes("adds a skip/only/disable marker") && out.includes("assertions went from 2 to 1")
+        ? null
+        : "expected both the Skip marker and the lost Assert.Equal",
+    teardown: backToMain("feat/cs", "ti-base"),
+  },
+  {
     name: "test-integrity: AC-106 removed assertions are refused",
     setup: () => {
       commitOn("ti-base", "main", {
