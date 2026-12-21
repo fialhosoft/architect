@@ -91,7 +91,13 @@ history. Offer to do it next, on its own.
 <verify from .architect.json>       # lint, types, tests, build — what CI runs
 node scripts/trace-check.mjs        # every ac proven, no orphan ids
 node scripts/spec-freshness.mjs     # owned code not changed behind a spec's back
+node scripts/test-integrity.mjs     # no existing test deleted, skipped or weakened
 ```
+
+Never reach green by changing a test you did not mean to change. If an existing
+test breaks, either your code is wrong or the spec changed what that test
+asserts; only in the second case edit it, and record why for the PR body's
+"Test changes" section (CI fails without it).
 
 **Do not report the task as done before these pass.** Reporting completion on
 unverified work is the single worst outcome available here — worse than not
@@ -122,6 +128,22 @@ and refuses `gh pr create` until that heading exists with no unresolved `❌` in
 it. Mark a finding resolved by fixing it, or by replacing the `❌` with a line
 saying why it will not be fixed and who accepted that.
 
+## 5b. Use it, with someone else's eyes
+
+The spec-reviewer reads the diff. Nobody has yet **used** the change. Run the
+`architect:verifier` subagent with the spec directory: in a fresh context it
+starts the application, does what each criterion describes through the
+interface a user has, tries one edge per criterion, reads the console and
+saves a screenshot per item. It appends `## Verification` to `notes.md`.
+
+For tier ≥ 2 `guard-pr` refuses `gh pr create` until that section exists with
+no `❌`. A `❌` is a bug: fix it (with a failing test first, like any bug),
+then run the verifier again and replace the section.
+
+Its last line names the flows worth an end-to-end test. Write those tests now,
+each carrying its criterion id, so what was checked by hand once is checked on
+every later change.
+
 ## 6. Ship
 
 Follow the repo's `open-pull-request` skill. The PR body must carry:
@@ -130,6 +152,8 @@ Follow the repo's `open-pull-request` skill. The PR body must carry:
   The freshness gate does not read it; it matches the diff against each spec's
   `owns:` globs, so a missing trailer weakens review, not enforcement.
 - the acceptance criteria, each with the test that proves it
+- the verifier's table, under "Verification"
+- under "Test changes", why any existing test was deleted, skipped or weakened
 - the exception log from the plan, if there is one, so it is visible at review
 - what was deliberately left out
 

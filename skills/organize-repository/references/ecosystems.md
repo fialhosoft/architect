@@ -59,6 +59,19 @@ Starting points. **Read the manifest's own scripts first** — a repo that defin
 | dart | `flutter pub get` | `dart format --set-exit-if-changed .` | `dart analyze` | `flutter test` | `flutter build <target>` |
 | swift | `swift package resolve` | `swiftlint` | — | `swift test` | `swift build -c release` |
 
+**`commands.testFiles`** (since 0.10.0) runs only the named test files, with a
+`{files}` placeholder. `fail-to-pass.mjs` uses it to say *which* new test
+failed without the fix; without it the gate runs `commands.test` once, which
+still works but reports for the suite as a whole.
+
+| Ecosystem | `testFiles` |
+|-----------|-------------|
+| node (vitest) | `npx vitest run {files}` |
+| node (jest) | `npx jest {files}` |
+| node (node:test) | `node --test {files}` |
+| python | `<runner> pytest -q {files}` |
+| rust, go, jvm, dotnet | leave it out: tests are not addressed by file; the suite fallback applies |
+
 `—` means the ecosystem folds that step into another. **Do not invent a command
 to fill a column.** A `verify` that runs a non-existent target fails for a reason
 that has nothing to do with the code, which is exactly the broken-gate failure

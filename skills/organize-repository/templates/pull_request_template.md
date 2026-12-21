@@ -21,6 +21,18 @@ Closes #<!-- issue number; "Refs #N" if this PR does not fully resolve it; delet
 | --------- | --------- |
 | AC-001 | `{{path/to.test.ts}}` |
 
+## Verification
+
+<!-- What happened when the change was USED, not what the tests say: the
+     verifier agent's table (tier 2+: copied from notes.md), or for a bug fix
+     the reported steps on the fixed build and what they now do. -->
+
+## Test changes
+
+<!-- Leave empty when no existing test was deleted, skipped or weakened.
+     Otherwise say why, per file: CI's test-integrity job fails until this
+     section explains it, and the person merging reads it here. -->
+
 ## Out of scope / deliberately not done
 
 <!-- What a reviewer might expect and will not find. Carried from the spec, plus
@@ -39,7 +51,7 @@ Closes #<!-- issue number; "Refs #N" if this PR does not fully resolve it; delet
 ## Checklist
 
 - [ ] `{{VERIFY_COMMAND}}` passes locally
-- [ ] New or changed behaviour has a test (a fixed bug has a regression test)
+- [ ] New or changed behaviour has a test; a fixed bug has a regression test that fails without the fix (CI checks it)
 - [ ] If there is a spec, it still describes what this branch actually does
 - [ ] Any exception taken to a constitution article is recorded in the plan
 - [ ] There is a {{changeset/conventional commit}} describing the change

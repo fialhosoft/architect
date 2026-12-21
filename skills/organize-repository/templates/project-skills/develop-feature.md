@@ -108,6 +108,16 @@ Not optional. See the `testing` skill for the patterns used here.
 {{TEST_COMMAND}}
 ```
 
+Write each test **before** its code and watch it fail first: a test that
+passes before the implementation exists tests nothing. Never delete, skip or
+loosen an existing test to make a new change pass; if an old test is wrong
+for the new behaviour, change it on purpose and say why under "Test changes"
+in the PR body (CI's `test-integrity` job fails until you do).
+
+For a user-facing criterion on a screen, add an end-to-end test that walks
+the flow and carries the criterion id in its name. Checking it by hand once
+proves it today; the test proves it on every later change.
+
 ## 5. Migration, if the data model changed
 
 Read the `database-migration` skill. In short: edit the schema, generate the
@@ -137,6 +147,13 @@ Write the summary **from the user's point of view** — it becomes the changelog
 This runs exactly what CI runs. **Do not consider the task done before it
 passes.**
 
+Then **use it**. Tests prove what someone thought to assert. At tier 2+, run
+the `architect:verifier` subagent with the spec: in a fresh context it starts
+the app, checks each criterion as a user would and writes `## Verification` in
+the spec's `notes.md`. Fix every ❌ and run it again. For a smaller change,
+open it yourself (browser for a screen, a real request for an endpoint, a real
+run for a CLI) and say what you saw.
+
 ## 8. Commit
 
 **You commit** — do not ask. The user merges, or asks you to merge.
@@ -165,6 +182,8 @@ PR URL with its check status.
 | ----- | ----------------- |
 | Lint, types, tests, build | `{{VERIFY_COMMAND}}` |
 | Every acceptance criterion has a test naming its id | `node scripts/trace-check.mjs` |
+| No test deleted, skipped or weakened without a reason in the PR body | `node scripts/test-integrity.mjs --body-file <body>` |
+| A test added by a feature that already passed before it is flagged | `node scripts/fail-to-pass.mjs` (clean tree) |
 | Code owned by a shipped spec did not change behind its back | `node scripts/spec-freshness.mjs` |
 | Migrations apply from zero | `database-migration` skill |
 | Schema matches migration history | `database-migration` skill |
