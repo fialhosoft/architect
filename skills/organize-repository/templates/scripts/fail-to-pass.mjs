@@ -30,8 +30,7 @@
 // Env:    BASE_REF, PR_TITLE, GITHUB_HEAD_REF (CI sets them)
 // Exit:   0 proven or not applicable   1 not proven   2 cannot run
 
-import { writeFileSync, rmSync, mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+import { rmSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { recordGateFail } from "./_ledger.mjs";
 import {
@@ -111,22 +110,25 @@ for (const group of groups) {
   }
 }
 
-// 2. The same tests against the base's source.
-function put(path, bytes) {
-  if (bytes === null) {
-    rmSync(path, { force: true });
-  } else {
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, bytes);
-  }
-}
+// 2. The same tests against the base's source. Swapped and restored with
+//    `git checkout`, never by writing blob bytes: checkout applies the repo's
+//    line-ending and filter rules, so a restored file is byte-identical to the
+//    one that was there. Index and working tree both return to HEAD, which is
+//    where they started (the tree was verified clean above).
+const exists = (ref, path) => showAt(ref, path) !== null;
+const inBase = sources.filter((c) => exists(base, c.path)).map((c) => c.path);
+const onlyInHead = sources.filter((c) => !exists(base, c.path)).map((c) => c.path);
+const inHead = sources.filter((c) => exists("HEAD", c.path)).map((c) => c.path);
+const onlyInBase = sources.filter((c) => !exists("HEAD", c.path)).map((c) => c.path);
 
 const onBase = [];
 try {
-  for (const { path } of sources) put(path, showAt(base, path));
+  if (inBase.length) git("checkout", base, "--", ...inBase);
+  for (const path of onlyInHead) rmSync(path, { force: true });
   for (const group of groups) onBase.push({ group, ...run(group) });
 } finally {
-  for (const { path } of sources) put(path, showAt("HEAD", path));
+  if (onlyInBase.length) git("rm", "-q", "-f", "--ignore-unmatch", "--", ...onlyInBase);
+  if (inHead.length) git("checkout", "HEAD", "--", ...inHead);
   const left = git("status", "--porcelain").trim();
   if (left) {
     console.error(`::error::fail-to-pass could not restore the working tree. Left behind:\n${left}`);

@@ -200,7 +200,9 @@ function ftpBase(commands) {
 function cleanAndFixed() {
   const left = git("status", "--porcelain").trim();
   if (left) return `working tree not restored: ${left}`;
-  const now = readFileSync(join(root, "src/calc.mjs"), "utf8");
+  // Line endings follow the checkout's own rules (CRLF under autocrlf on
+  // Windows), which is exactly what a restore must reproduce.
+  const now = readFileSync(join(root, "src/calc.mjs"), "utf8").replace(/\r\n/g, "\n");
   return now === FIXED ? null : "src/calc.mjs does not hold the PR's version after the run";
 }
 
