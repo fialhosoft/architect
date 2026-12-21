@@ -136,13 +136,13 @@ agent may raise its own tier; it may never lower one. Tier 3 here is
    check what it shows before saying it works. Tests do not see a blank page or
    a broken layout. The `Stop` hook refuses to end a turn on a change to
    `ui.paths` with no screenshot since. <!-- delete for repos with no UI -->
+7. **Issues an agent may pick up carry `agente:aprovada`**, set by a human. The
+   `nivel:N` label is the tier. A PR that resolves an issue says `Closes #N`.
 8. **The builder does not grade its own work.** Before the PR on tier 2+, the
    `architect:verifier` agent runs the app against each criterion in a fresh
    context and writes `## Verification` in `notes.md`; `gh pr create` is refused
    without it. A flow it checked by hand that matters becomes an end-to-end test
    named with the criterion id.
-7. **Issues an agent may pick up carry `agente:aprovada`**, set by a human. The
-   `nivel:N` label is the tier. A PR that resolves an issue says `Closes #N`.
 
 ## Environments
 

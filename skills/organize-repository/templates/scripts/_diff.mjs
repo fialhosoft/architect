@@ -65,17 +65,17 @@ export function resolveBase(gate, config) {
 export function changes(gate, base) {
   let raw;
   try {
-    raw = git("diff", "--name-status", "--no-renames", `${base}...HEAD`);
+    // -z and quotePath off: otherwise git quotes a non-ASCII name
+    // ("src/a\303\247\303\243o.test.mjs"), no glob matches it, and a deleted
+    // test with an accent in its name goes unnoticed.
+    raw = git("-c", "core.quotePath=false", "diff", "--name-status", "--no-renames", "-z", `${base}...HEAD`);
   } catch (error) {
     return cannotRun(gate, `git diff against ${base} failed: ${error.message.split("\n")[0]}`);
   }
-  return raw
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => {
-      const [status, path] = line.split("\t");
-      return { status: status[0], path };
-    });
+  const fields = raw.split("\0").filter(Boolean);
+  const out = [];
+  for (let i = 0; i + 1 < fields.length; i += 2) out.push({ status: fields[i][0], path: fields[i + 1] });
+  return out;
 }
 
 export function globToRegExp(glob) {
@@ -132,6 +132,31 @@ function globSource(glob) {
   return source;
 }
 
+const matcher = (globs) => {
+  const patterns = globs.map(globToRegExp);
+  return (path) => patterns.some((pattern) => pattern.test(path));
+};
+
+/** Tests that need a running app or browser (Playwright and the like). They
+ *  count for trace-check like any test, but fail-to-pass cannot run them with
+ *  the unit runner, so `tests.e2e` names them and they are left out there. */
+export function e2eMatcher(config) {
+  return matcher(config.tests?.e2e ?? []);
+}
+
+/** Test support: fixtures, helpers, conftest. Not tests themselves, but they
+ *  belong to the PR's tests: swapping them back to the base would make a new
+ *  test fail for a missing fixture and count that as proof. `tests.support`
+ *  adds globs to the defaults. */
+export function supportMatcher(config) {
+  const defaults = [
+    "**/conftest.py", "**/fixtures/**", "**/__fixtures__/**", "**/__mocks__/**",
+    "**/test-utils/**", "**/testutils/**", "**/testdata/**", "**/__tests__/**",
+    "tests/**", "test/**", "spec/**", "e2e/**",
+  ];
+  return matcher([...defaults, ...(config.tests?.support ?? [])]);
+}
+
 export function testMatcher(gate, config) {
   const globs = config.tests?.globs ?? [];
   if (globs.length === 0) {
@@ -146,8 +171,10 @@ export function testMatcher(gate, config) {
  *  behaviour for a test to prove. */
 export function sourceMatcher(config, isTest) {
   const specsDir = config.specs?.dir ?? "docs/specs";
+  const isSupport = supportMatcher(config);
   return (path) =>
     !isTest(path) &&
+    !isSupport(path) &&
     !/\.(md|mdx|txt|rst)$/i.test(path) &&
     !path.startsWith(`${specsDir}/`) &&
     !path.startsWith(".github/") &&
@@ -179,7 +206,7 @@ export function pullRequest() {
 /** A bug fix, by the conventions this harness generates: a conventional-commit
  *  title (`fix:`, `fix(scope):`, `fix!:`) or a `fix/` branch. */
 export function isBugFix({ title, branch }) {
-  return /^fix(\(|!|:)/i.test(title.trim()) || /^fix\//.test(branch) || process.argv.includes("--fix");
+  return /^fix\b/i.test(title.trim()) || /^fix\//.test(branch) || process.argv.includes("--fix");
 }
 
 /** The text under a "## <heading>" in the PR body, template comments removed. */
@@ -193,5 +220,5 @@ export function section(body, heading) {
 export function isRealText(text) {
   // "<why, per file>" is the template's placeholder, not an answer.
   const plain = text.replace(/<[^>\n]*>/g, " ").replace(/[\s*_`>-]/g, " ").trim();
-  return plain.length >= 20 && !/^(none|n\/?a|no|nothing|tbd)\b/i.test(plain) && !plain.includes("{{");
+  return plain.length >= 20 && !/^(none|n\/?a|no|nothing|tbd)[.!]?$/i.test(plain) && !plain.includes("{{");
 }

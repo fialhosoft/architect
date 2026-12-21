@@ -14,7 +14,11 @@ where bugs ship. Spec: `docs/specs/010-verification`.
   base and passes with the fix; a fix with no test change fails outright. For
   other PRs, new tests that already passed on the base are a warning. Per file
   with `commands.testFiles` (`{files}` placeholder), else the whole suite.
-  Refuses a dirty tree and always restores it.
+  Swaps and restores with `git checkout` (line endings and modes survive),
+  refuses only when the files it swaps are dirty, ignores output a test run
+  leaves behind. `tests.e2e` names tests that need a running app (left to the
+  verifier); fixtures and helpers (`tests.support`, sensible defaults) stay at
+  the PR's version so a missing fixture cannot fake a failure on base.
 - **`test-integrity.mjs`** (new gate, `pr-evidence.yml`). Per test file, base vs
   PR: deleted, fewer tests, a new skip/only/xfail marker, fewer assertions.
   Fails until the PR body explains it under `## Test changes`; then warns, in
@@ -22,7 +26,8 @@ where bugs ship. Spec: `docs/specs/010-verification`.
   the code is the most reported way coding agents game a gate.
 - **`_diff.mjs`**: base resolution, diff, globs and PR context shared by both.
 - **`pr-evidence.yml`**: a workflow of its own so it re-runs on a PR title or
-  body edit (`edited`) without re-running the quality gate.
+  body edit (`edited`) without re-running the quality gate; fail-to-pass
+  re-runs on an edit only when the title changed.
 - **`architect:verifier` agent.** Fresh context, never edits code: starts the
   app, uses each acceptance criterion through the interface a user has, one
   edge per criterion, console and network read, screenshot per item, verdict
@@ -43,13 +48,20 @@ where bugs ship. Spec: `docs/specs/010-verification`.
 - **Fix: the upgrade table had no 0.9.2 row**, so `/upgrade` could not find
   repos still carrying the old `agent-merge` guard. Added, with the 0.10.0 rows.
 
-`evals/run.mjs` grew 18 cases (86 in all): eight for fail-to-pass against real
-`node:test` runs (proven, refused, suite fallback, `fix:` title, no test,
-feature warning, dirty tree untouched, docs-only), seven for test-integrity,
+`evals/run.mjs` grew 26 cases (94 in all): twelve for fail-to-pass against
+real `node:test` runs (proven, refused, suite fallback, `fix:` and plain "Fix"
+titles, no test, feature warning naming the file, dirty tree untouched,
+docs-only, a new fixture kept in place, leftover test output, e2e-only), eleven
+for test-integrity (including the false positives a review found: "should" in
+a renamed test, `model.fit(`, `regex.test(`, and a non-ASCII file name),
 and guard-pr's verification checks (the "clean review" case now also needs a
 clean verification). The suite strips `BASE_REF`, `PR_TITLE`, `PR_BODY` and
 `GITHUB_*` from its environment so a developer's shell cannot decide a case.
-One agent added; the plugin's resident cost grows by its one-line description.
+fail-to-pass was also run on a real past fix (tecnoversus's IPv4 resolution
+fix, pytest): its regression test fails on the parent commit and passes with
+the fix, and the tree came back clean. That run is what found the line-ending
+bug in the first restore. One agent added; the plugin's resident cost grows by
+its one-line description.
 
 ## 0.9.2
 

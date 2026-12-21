@@ -46,6 +46,9 @@ jobs:
   fail-to-pass:
     name: Regression test fails without the fix
     runs-on: ubuntu-latest
+    # On an edit, only a changed title can change the verdict (it decides
+    # whether this is a bug fix). A body edit must not run the suite again.
+    if: ${{ github.event.action != 'edited' || github.event.changes.title }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -64,5 +67,4 @@ jobs:
         env:
           BASE_REF: origin/{{DEFAULT_BRANCH}}
           PR_TITLE: ${{ github.event.pull_request.title }}
-          GITHUB_HEAD_REF: ${{ github.head_ref }}
         run: node scripts/fail-to-pass.mjs

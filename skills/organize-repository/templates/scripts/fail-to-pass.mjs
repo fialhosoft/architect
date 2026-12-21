@@ -13,7 +13,9 @@
 // How: keep the PR's tests, put the base branch's source back in place, run the
 // tests. They must fail. Then put the PR's source back. The swap happens in the
 // working tree (no second checkout, no second dependency install), so the gate
-// refuses a dirty tree and always restores in a `finally`.
+// refuses when the files it swaps have uncommitted changes, and always
+// restores them in a `finally`. Tests listed in `tests.e2e` are left out (they
+// need a running app); fixtures and helpers stay at the PR's version.
 //
 //   bug fix (title `fix…` or branch `fix/…`)
 //     -> fail unless at least one added/changed test fails on the base source
@@ -34,7 +36,7 @@ import { rmSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { recordGateFail } from "./_ledger.mjs";
 import {
-  loadConfig, resolveBase, changes, testMatcher, sourceMatcher,
+  loadConfig, resolveBase, changes, testMatcher, sourceMatcher, e2eMatcher,
   pullRequest, isBugFix, git, showAt, cannotRun,
 } from "./_diff.mjs";
 
@@ -46,12 +48,23 @@ const isSource = sourceMatcher(config, isTest);
 const pr = pullRequest();
 const fix = isBugFix(pr);
 
+const isE2e = e2eMatcher(config);
 const changed = changes(GATE, base);
-const tests = changed.filter((c) => c.status !== "D" && isTest(c.path)).map((c) => c.path);
+const allTests = changed.filter((c) => c.status !== "D" && isTest(c.path)).map((c) => c.path);
+const tests = allTests.filter((path) => !isE2e(path));
+const e2eOnly = allTests.length > 0 && tests.length === 0;
 const sources = changed.filter((c) => isSource(c.path));
 
 if (sources.length === 0) {
   console.log("fail-to-pass: no source change against the base, nothing to prove.");
+  process.exit(0);
+}
+
+if (e2eOnly) {
+  console.log(
+    `::warning::Only end-to-end tests changed (tests.e2e), and they need a running app. ` +
+      `fail-to-pass cannot run them${fix ? "; the verifier's report has to show the bug is gone" : ""}.`,
+  );
   process.exit(0);
 }
 
@@ -79,13 +92,23 @@ if (!perFile && !suite) {
 }
 
 // Swapping files in place on top of someone's uncommitted work would lose it.
-if (git("status", "--porcelain").trim()) {
-  cannotRun(GATE, "the working tree has uncommitted changes. Commit or stash them first: this gate swaps source files in place.");
+// Scoped to the files this gate touches: an install step that rewrites a
+// lockfile, or a test run that leaves coverage output behind, is not a reason
+// to refuse, and is none of this gate's business.
+const touched = [...sources.map((c) => c.path), ...tests];
+const dirty = () => git("-c", "core.quotePath=false", "status", "--porcelain", "--", ...touched).trim();
+if (dirty()) {
+  cannotRun(GATE, `files it would swap have uncommitted changes. Commit or stash them first:\n${dirty()}`);
 }
+
+// Paths come from git, but a name can still hold `$(` or a backtick; quote for
+// the shell that execSync actually uses.
+const quote = (path) =>
+  process.platform === "win32" ? `"${path}"` : `'${path.replace(/'/g, "'\\''")}'`;
 
 function run(files) {
   const command = perFile
-    ? config.commands.testFiles.replace("{files}", files.map((f) => `"${f}"`).join(" "))
+    ? config.commands.testFiles.replace("{files}", files.map(quote).join(" "))
     : suite;
   try {
     execSync(command, { stdio: ["ignore", "pipe", "pipe"], encoding: "utf8", timeout: 15 * 60 * 1000 });
@@ -129,7 +152,7 @@ try {
 } finally {
   if (onlyInBase.length) git("rm", "-q", "-f", "--ignore-unmatch", "--", ...onlyInBase);
   if (inHead.length) git("checkout", "HEAD", "--", ...inHead);
-  const left = git("status", "--porcelain").trim();
+  const left = dirty();
   if (left) {
     console.error(`::error::fail-to-pass could not restore the working tree. Left behind:\n${left}`);
     process.exit(2);

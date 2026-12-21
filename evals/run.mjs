@@ -791,7 +791,7 @@ const cases = [
     ...script("fail-to-pass.mjs"),
     env: { BASE_REF: "ftp-base" },
     expect: 0,
-    contains: "already pass",
+    contains: "src/calc.test.mjs already pass",
     teardown: backToMain("feat/add", "ftp-base"),
   },
   {
@@ -820,6 +820,123 @@ const cases = [
     expect: 0,
     contains: "nothing to prove",
     teardown: backToMain("fix/typo", "ftp-base"),
+  },
+
+  {
+    name: "fail-to-pass: AC-101 a plain 'Fix …' title counts as a bug fix",
+    setup: () => {
+      ftpBase({ testFiles: "node --test {files}" });
+      commitOn("calc-work", "ftp-base", { "src/calc.mjs": FIXED, "src/calc.test.mjs": HOLLOW_TEST });
+    },
+    ...script("fail-to-pass.mjs"),
+    env: { BASE_REF: "ftp-base", PR_TITLE: "Fix add returning the difference" },
+    expect: 1,
+    contains: "Not proven",
+    teardown: backToMain("calc-work", "ftp-base"),
+  },
+  {
+    name: "fail-to-pass: AC-101 a fixture new in the PR stays in place, so it cannot fake a failure",
+    setup: () => {
+      ftpBase({ testFiles: "node --test {files}" });
+      commitOn("fix/add", "ftp-base", {
+        "src/calc.mjs": FIXED,
+        "src/fixtures/two.mjs": "export const two = 2;\n",
+        "src/calc.test.mjs":
+          'import { test } from "node:test";\nimport assert from "node:assert";\nimport { add } from "./calc.mjs";\n' +
+          'import { two } from "./fixtures/two.mjs";\ntest("fixture loads", () => assert.ok(two && typeof add === "function"));\n',
+      });
+    },
+    ...script("fail-to-pass.mjs"),
+    env: { BASE_REF: "ftp-base" },
+    expect: 1,
+    contains: "Not proven",
+    check: () => (git("status", "--porcelain").trim() ? "tree not restored" : null),
+    teardown: backToMain("fix/add", "ftp-base"),
+  },
+  {
+    name: "fail-to-pass: AC-105 output a test run leaves behind is not a restore failure",
+    setup: () => {
+      ftpBase({ testFiles: "node --test {files}" });
+      commitOn("fix/add", "ftp-base", {
+        "src/calc.mjs": FIXED,
+        "src/calc.test.mjs": REAL_TEST.replace(
+          'import { add } from "./calc.mjs";\n',
+          'import { add } from "./calc.mjs";\nimport { writeFileSync } from "node:fs";\nwriteFileSync("coverage-" + Date.now() + ".txt", "x");\n',
+        ),
+      });
+    },
+    ...script("fail-to-pass.mjs"),
+    env: { BASE_REF: "ftp-base" },
+    expect: 0,
+    contains: "proven",
+    teardown: backToMain("fix/add", "ftp-base"),
+  },
+  {
+    name: "fail-to-pass: end-to-end tests (tests.e2e) are left to the verifier, with a warning",
+    setup: () => {
+      ftpBase({ testFiles: "node --test {files}" });
+      commitOn("fix/add", "ftp-base", {
+        ".architect.json": JSON.stringify({
+          productionBranch: "main", specs: { dir: "docs/specs" },
+          tests: { globs: ["**/*.test.mjs", "e2e/**/*.spec.mjs"], e2e: ["e2e/**"] },
+          commands: { testFiles: "node --test {files}" },
+        }),
+        "src/calc.mjs": FIXED,
+        "e2e/add.spec.mjs": "throw new Error('needs a browser');\n",
+      });
+    },
+    ...script("fail-to-pass.mjs"),
+    env: { BASE_REF: "ftp-base" },
+    expect: 0,
+    contains: "Only end-to-end tests changed",
+    teardown: backToMain("fix/add", "ftp-base"),
+  },
+  {
+    name: "test-integrity: renaming 'should add' to 'adds' is not a weaker test",
+    setup: () => {
+      commitOn("ti-base", "main", {
+        "src/thing/index.test.ts":
+          "it('AC-001: should respond', () => { expect(a).toBe(1); });\nit('AC-002: should retry', () => {});\n",
+      });
+      commitOn("feat/rename", "ti-base", {
+        "src/thing/index.test.ts": "it('AC-001: responds', () => { expect(a).toBe(1); });\nit('AC-002: retries', () => {});\n",
+      });
+    },
+    ...script("test-integrity.mjs"),
+    env: { BASE_REF: "ti-base" },
+    expect: 0,
+    teardown: backToMain("feat/rename", "ti-base"),
+  },
+  {
+    name: "test-integrity: method calls like model.fit( and regex.test( are not markers or tests",
+    setup: () => commitOn("feat/ml", "main", {
+      "src/thing/index.test.ts":
+        "it('AC-001: responds', () => { model.fit(x, y); expect(/a/.test(s)).toBe(true); });\nit('AC-002: retries', () => {});\n",
+    }),
+    ...script("test-integrity.mjs"),
+    expect: 0,
+    teardown: backToMain("feat/ml"),
+  },
+  {
+    name: "test-integrity: AC-106 a deleted test with a non-ASCII name is seen",
+    setup: () => {
+      commitOn("ti-base", "main", { "src/thing/ação.test.ts": "it('a', () => {});\n" });
+      commitOn("feat/drop", "ti-base", {}, ["src/thing/ação.test.ts"]);
+    },
+    ...script("test-integrity.mjs"),
+    env: { BASE_REF: "ti-base" },
+    expect: 1,
+    contains: "ação.test.ts: test file deleted",
+    teardown: backToMain("feat/drop", "ti-base"),
+  },
+  {
+    name: "test-integrity: AC-107 an explanation starting with 'No' is still an explanation",
+    setup: () => commitOn("feat/drop", "main", {}, ["src/thing/index.test.ts"]),
+    ...script("test-integrity.mjs"),
+    env: { PR_BODY: "## Test changes\nNo longer needed: the thing module is removed in this PR.\n" },
+    expect: 0,
+    contains: "explained in the PR body",
+    teardown: backToMain("feat/drop"),
   },
 
   // --- test-integrity (0.10.0) -------------------------------------------

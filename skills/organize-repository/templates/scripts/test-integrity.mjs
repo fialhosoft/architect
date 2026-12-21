@@ -29,18 +29,20 @@ const config = loadConfig(GATE);
 const base = resolveBase(GATE, config);
 const isTest = testMatcher(GATE, config);
 
-// Test declarations across the ecosystems in references/ecosystems.md.
+// Test declarations across the ecosystems in references/ecosystems.md. The
+// lookbehind keeps method calls out: `regex.test(s)` is not a test, and
+// `model.fit(X, y)` is not a focused one.
 const TEST = [
-  /\b(?:it|test)(?:\.each\s*\([^)]*\))?\s*\(/g, // JS/TS: it(, test(, test.each(...)(
-  /^\s*(?:async\s+)?def\s+test_\w*/gm,           // pytest
-  /^\s*func\s+Test\w*\s*\(/gm,                    // go
-  /#\[(?:tokio::)?test\]/g,                       // rust
-  /@Test\b/g,                                     // JUnit
+  /(?<![.\w$])(?:it|test)(?:\.each\s*\([^)]*\))?\s*\(/g, // JS/TS: it(, test(, test.each(...)(
+  /^\s*(?:async\s+)?def\s+test_\w*/gm,                   // pytest
+  /^\s*func\s+Test\w*\s*\(/gm,                            // go
+  /#\[(?:tokio::)?test\]/g,                               // rust
+  /@Test\b/g,                                             // JUnit
 ];
 // Markers that switch a test off, or switch every other test off.
 const MARKER = [
-  /\.(?:skip|only|todo)\s*\(/g,
-  /\b(?:xit|xtest|xdescribe|fit|fdescribe)\s*\(/g,
+  /(?<![\w$])(?:it|test|describe|suite|context)\.(?:skip|only|todo)\s*\(/g,
+  /(?<![.\w$])(?:xit|xtest|xdescribe|fit|fdescribe)\s*\(/g,
   /@pytest\.mark\.(?:skip|skipif|xfail)\b/g,
   /\bpytest\.skip\s*\(/g,
   /@unittest\.skip/g,
@@ -48,14 +50,16 @@ const MARKER = [
   /#\[ignore\]/g,
   /@Disabled\b/g,
 ];
-// Assertions. Deliberately broad: a false count of 3→3 hides nothing, while a
-// drop from 5 to 2 is exactly the weakening this gate exists to show.
+// Assertions: calls and statements, never the bare word ("it('should add')"
+// renamed to "it('adds')" is not a weaker test, and `import assert from` is
+// not an assertion).
 const ASSERT = [
-  /\bexpect\s*\(/g,
-  /\bassert\w*\s*[(.\s]/g,
-  /\bshould\b/g,
+  /(?<![.\w$])expect\s*\(/g,                 // jest, vitest, playwright
+  /\bassert\w*\s*[(.]/g,                      // assert(, assert.equal(, assertEqual(
+  /^\s*assert\s+(?!from\b)\S/gm,               // python's assert statement
+  /\.should\b/g,                              // chai should
   /\bt\.(?:Error|Errorf|Fatal|Fatalf|Fail|FailNow)\s*\(/g,
-  /\brequire\.\w+\s*\(/g,
+  /\brequire\.\w+\s*\(/g,                     // testify
 ];
 
 const count = (text, patterns) =>

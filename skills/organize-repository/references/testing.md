@@ -124,9 +124,22 @@ puts the base branch's source back, runs them, and puts the PR's source back.
 - **Anything else**: a new test that already passed on the base is reported as
   a warning. It may not prove anything the change did.
 
-It swaps files in place, so it refuses a dirty tree (exit 2) and always
-restores. Locally: commit, then `node scripts/fail-to-pass.mjs --fix`. Give it
+It swaps files in place, so it refuses when the files it would swap have
+uncommitted changes (exit 2), and always restores them with `git checkout`.
+Untracked output a test run leaves behind (coverage, reports) does not matter.
+Locally: commit, then `node scripts/fail-to-pass.mjs --fix`. Give it
 `commands.testFiles` (see `ecosystems.md`) for a per-file verdict.
+
+Two `tests` keys in `.architect.json` tune it:
+
+- `tests.e2e`: globs for tests that need a running app (Playwright). They stay
+  in `tests.globs` for trace-check, but fail-to-pass leaves them out; a fix
+  proven only by one gets a warning and relies on the verifier.
+- `tests.support`: fixtures and helpers beyond the defaults (`conftest.py`,
+  `fixtures/`, `__mocks__/`, `test-utils/`, `testdata/`, and anything under
+  `tests/`, `test/`, `spec/`, `e2e/`). They stay at the PR's version during
+  the base run, so a new test cannot "fail on base" just because its fixture
+  is missing there.
 
 A test can fail on base because what it imports does not exist there yet. For a
 feature that is expected, which is why only fixes are held to it: in a fix the
