@@ -67,11 +67,18 @@ month.
 
 **3 · Enforcement** — hooks that refuse rather than advise: force pushes and
 commits on the production branch, edits to tier-3 paths with no approved plan,
-a PR opened on a tier ≥ 2 spec with no `spec-reviewer` findings recorded, and a
+a PR opened on a tier ≥ 2 spec with no `spec-reviewer` findings or no
+`verifier` report recorded, and a
 `Stop` gate that will not let the turn end on unverified work — nor, in a repo
 with a UI, on a screen nobody looked at since it changed. Each one bounded,
 each one with a CI counterpart, each one failing open when it cannot read its
 own rules.
+
+On every PR, two gates judge the tests rather than the code: `fail-to-pass`
+proves a bug fix's regression test fails without the fix, and `test-integrity`
+fails a PR that deletes, skips or weakens a test without saying why in its
+body. The `verifier` agent, in a fresh context, uses the running app against
+each acceptance criterion before the PR opens.
 
 `spec-reviewer` used to be the one piece of this that depended on memory — a
 step `implement-spec` said to run, with nothing checking that it had been.
@@ -129,7 +136,7 @@ the project is written in.
 
 ## What it costs to have installed
 
-~1180 tokens resident per session — the descriptions of seven skills, two
+~1300 tokens resident per session — the descriptions of seven skills, three
 subagents and seven commands, which is what makes them findable. Everything else
 loads only when it fires: a reference is read at its stage, never preloaded, and
 the counts that would otherwise be estimated by reading files come from scripts
@@ -188,6 +195,7 @@ skills/
 agents/
   auditor.md             read-only scorecard across eleven axes
   spec-reviewer.md       fresh-context review against the spec
+  verifier.md            fresh-context run of the app against each criterion
 commands/                /audit /organize /spec /plan /implement /report /upgrade
 evals/run.mjs            58 cases proving each shipped gate refuses what it claims
 docs/constitution.md     this plugin's own — it follows its advice

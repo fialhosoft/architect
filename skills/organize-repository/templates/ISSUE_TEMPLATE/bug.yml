@@ -1,0 +1,51 @@
+# TEMPLATE — translate the visible text to the repository's language; keep the
+# field ids. Copy to .github/ISSUE_TEMPLATE/bug.yml.
+#
+# A bug report is the first draft of its regression test. The fix-bug skill
+# turns "steps" into what the test does and "expected" into what it asserts;
+# fail-to-pass then proves that test fails without the fix. A report without
+# steps sends the agent to guess, and a guessed test passes either way.
+name: Bug
+description: Something that worked, or should work, and does not
+labels: ["bug"]
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Exactly what you did, in order. Someone who has never seen the app must be able to follow it.
+      placeholder: |
+        1. Open the bookings page as a resident
+        2. Pick tomorrow, 18:00
+        3. Press Book
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      description: What should have happened.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual
+      description: What happened instead. The exact error text, a screenshot, or both.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: Environment and version (production, preview URL, browser, device), if you know it.
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often
+      options:
+        - Every time
+        - Sometimes
+        - Happened once
+    validations:
+      required: true

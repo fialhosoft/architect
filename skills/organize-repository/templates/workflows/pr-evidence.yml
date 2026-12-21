@@ -1,0 +1,70 @@
+# TEMPLATE — adapt {{SETUP_STEP}}, {{commands.install}} and {{DEFAULT_BRANCH}}.
+#
+# The two gates that judge a pull request's TESTS rather than its code:
+#
+#   fail-to-pass    a bug fix's regression test fails on the base's source
+#                   and passes with the fix
+#   test-integrity  no test deleted, skipped or weakened without a written
+#                   reason in the PR body
+#
+# A workflow of its own, not jobs in ci.yml, because both read the PR's title
+# or body: they must re-run when those are edited (`edited`), and re-running the
+# whole quality gate on every description tweak would be waste.
+
+name: PR evidence
+
+on:
+  pull_request:
+    branches: [{{TARGET_BRANCHES}}]
+    types: [opened, reopened, synchronize, edited]
+
+concurrency:
+  group: pr-evidence-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  test-integrity:
+    name: Test integrity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      # Dependency-free Node, like every gate script: no setup, no install.
+      - name: Ensure comparison base
+        run: git fetch origin {{DEFAULT_BRANCH}}:refs/remotes/origin/{{DEFAULT_BRANCH}}
+
+      # Title and body go through env, never into the script: both are typed
+      # by a person (or an agent) and would execute if interpolated.
+      - name: No test deleted, skipped or weakened without a reason
+        env:
+          BASE_REF: origin/{{DEFAULT_BRANCH}}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node scripts/test-integrity.mjs
+
+  fail-to-pass:
+    name: Regression test fails without the fix
+    runs-on: ubuntu-latest
+    # On an edit, only a changed title can change the verdict (it decides
+    # whether this is a bug fix). A body edit must not run the suite again.
+    if: ${{ github.event.action != 'edited' || github.event.changes.title }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      # This one runs the tests, so it needs the project's toolchain.
+      {{SETUP_STEP}}
+
+      - name: Install dependencies
+        run: {{commands.install}}
+
+      - name: Ensure comparison base
+        run: git fetch origin {{DEFAULT_BRANCH}}:refs/remotes/origin/{{DEFAULT_BRANCH}}
+
+      - name: Tests against the base's source
+        env:
+          BASE_REF: origin/{{DEFAULT_BRANCH}}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: node scripts/fail-to-pass.mjs

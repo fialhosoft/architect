@@ -118,8 +118,12 @@ agent may raise its own tier; it may never lower one. Tier 3 here is
 {{schema, migrations, auth, money path, workflows}}.
 
 1. **Every change needs a {{changeset/conventional commit}}.** CI fails without it.
-2. **Every behaviour change needs a test.** A bug fixed without a regression test
-   comes back.
+2. **Every behaviour change needs a test, and a bug starts with one.** Reproduce
+   a reported bug as a failing test before touching the code. CI runs that test
+   against `{{PRODUCTION_BRANCH}}`'s code and fails the PR if it passes there
+   (`fail-to-pass`). Never delete, skip or weaken a test to get green: fix the
+   code. A test change you mean goes under "Test changes" in the PR body, or CI
+   fails (`test-integrity`).
 3. **`{{VERIFY_COMMAND}}` must pass** before the task is considered done.
 4. **Migrations are always additive.** They run before the deploy; a destructive
    one takes down the version still serving traffic. See `docs/DEPLOY.md`.
@@ -134,6 +138,11 @@ agent may raise its own tier; it may never lower one. Tier 3 here is
    `ui.paths` with no screenshot since. <!-- delete for repos with no UI -->
 7. **Issues an agent may pick up carry `agente:aprovada`**, set by a human. The
    `nivel:N` label is the tier. A PR that resolves an issue says `Closes #N`.
+8. **The builder does not grade its own work.** Before the PR on tier 2+, the
+   `architect:verifier` agent runs the app against each criterion in a fresh
+   context and writes `## Verification` in `notes.md`; `gh pr create` is refused
+   without it. A flow it checked by hand that matters becomes an end-to-end test
+   named with the criterion id.
 
 ## Environments
 

@@ -1,5 +1,70 @@
 # Changelog
 
+## 0.10.0
+
+Verification an agent cannot talk its way past. The harness already asked for
+a failing test first, a regression test per bug and a screenshot after a UI
+change; each was an instruction, or a check the implementing agent satisfied
+by itself. For repositories where nobody reads the generated code, that is
+where bugs ship. Spec: `docs/specs/010-verification`.
+
+- **`fail-to-pass.mjs`** (new gate, `pr-evidence.yml`). Keeps the PR's tests,
+  puts the base branch's source back, runs them, restores. A bug fix (title
+  `fix…` or branch `fix/…`) fails unless an added/changed test fails on the
+  base and passes with the fix; a fix with no test change fails outright. For
+  other PRs, new tests that already passed on the base are a warning. Per file
+  with `commands.testFiles` (`{files}` placeholder), else the whole suite.
+  Swaps and restores with `git checkout` (line endings and modes survive),
+  refuses only when the files it swaps are dirty, ignores output a test run
+  leaves behind. `tests.e2e` names tests that need a running app (left to the
+  verifier); fixtures and helpers (`tests.support`, sensible defaults) stay at
+  the PR's version so a missing fixture cannot fake a failure on base.
+- **`test-integrity.mjs`** (new gate, `pr-evidence.yml`). Per test file, base vs
+  PR: deleted, fewer tests, a new skip/only/xfail marker, fewer assertions.
+  Knows JS/TS, pytest, Go, Rust, JUnit and xUnit/NUnit/MSTest.
+  Fails until the PR body explains it under `## Test changes`; then warns, in
+  the job summary, apart from the code's verdict. Changing the test instead of
+  the code is the most reported way coding agents game a gate.
+- **`_diff.mjs`**: base resolution, diff, globs and PR context shared by both.
+- **`pr-evidence.yml`**: a workflow of its own so it re-runs on a PR title or
+  body edit (`edited`) without re-running the quality gate; fail-to-pass
+  re-runs on an edit only when the title changed.
+- **`architect:verifier` agent.** Fresh context, never edits code: starts the
+  app, uses each acceptance criterion through the interface a user has, one
+  edge per criterion, console and network read, screenshot per item, verdict
+  table in `notes.md` under `## Verification`. It ends by naming the flows
+  worth an end-to-end test.
+- **`guard-pr` requires `## Verification`** on tier 2+ spec branches, and
+  refuses one with a ❌. `ARCHITECT_ALLOW_UNVERIFIED_PR=1` skips only that.
+- **Bug issue form** (`ISSUE_TEMPLATE/bug.yml`): steps, expected, actual: the
+  first draft of the regression test.
+- PR template, `AGENTS.md` (rules 2 and 8), `develop-feature`, `fix-bug`,
+  `open-pull-request`, `implement-spec` and `spec-reviewer` carry the new
+  steps. `testing.md` gains "Proving a test proves something": the three
+  checks, turning a hand check into an end-to-end test named with the
+  criterion id, and mutation testing on changed lines as a signal (not a gate).
+  Audit axis 8 asks whether any of this is checked rather than asked for.
+- `env-contract.mjs` knows the PR gates' variables (`PR_TITLE`, `PR_BODY`,
+  `GITHUB_HEAD_REF`, `GITHUB_STEP_SUMMARY`) and the harness's escape hatches.
+- **Fix: the upgrade table had no 0.9.2 row**, so `/upgrade` could not find
+  repos still carrying the old `agent-merge` guard. Added, with the 0.10.0 rows.
+
+`evals/run.mjs` grew 28 cases (96 in all): twelve for fail-to-pass against
+real `node:test` runs (proven, refused, suite fallback, `fix:` and plain "Fix"
+titles, no test, feature warning naming the file, dirty tree untouched,
+docs-only, a new fixture kept in place, leftover test output, e2e-only), eleven
+for test-integrity (including the false positives a review found: "should" in
+a renamed test, `model.fit(`, `regex.test(`, a non-ASCII file name, and the
+"Test changes" heading in Portuguese, and xUnit's `[Fact(Skip = ...)]`),
+and guard-pr's verification checks (the "clean review" case now also needs a
+clean verification). The suite strips `BASE_REF`, `PR_TITLE`, `PR_BODY` and
+`GITHUB_*` from its environment so a developer's shell cannot decide a case.
+fail-to-pass was also run on a real past fix (tecnoversus's IPv4 resolution
+fix, pytest): its regression test fails on the parent commit and passes with
+the fix, and the tree came back clean. That run is what found the line-ending
+bug in the first restore. One agent added; the plugin's resident cost grows by
+its one-line description.
+
 ## 0.9.2
 
 - **The agent may merge when the user asks.** `guard-bash` no longer refuses
