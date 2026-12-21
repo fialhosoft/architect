@@ -1001,6 +1001,15 @@ const cases = [
     teardown: backToMain("feat/drop"),
   },
   {
+    name: "test-integrity: AC-107 the heading in the repository's language counts",
+    setup: () => commitOn("feat/drop", "main", {}, ["src/thing/index.test.ts"]),
+    ...script("test-integrity.mjs"),
+    env: { PR_BODY: "## O que muda\nx\n\n## Mudanças nos testes\nO módulo thing sai neste PR, então os testes dele saem junto.\n" },
+    expect: 0,
+    contains: "explained in the PR body",
+    teardown: backToMain("feat/drop"),
+  },
+  {
     name: "test-integrity: AC-107 a placeholder is not an explanation",
     setup: () => commitOn("feat/drop", "main", {}, ["src/thing/index.test.ts"]),
     ...script("test-integrity.mjs"),

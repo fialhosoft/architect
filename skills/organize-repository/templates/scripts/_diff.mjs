@@ -211,7 +211,9 @@ export function isBugFix({ title, branch }) {
 
 /** The text under a "## <heading>" in the PR body, template comments removed. */
 export function section(body, heading) {
-  const match = body.match(new RegExp(`^##\\s+${heading}\\b[^\\n]*\\n([\\s\\S]*?)(?=\\n##\\s|(?![\\s\\S]))`, "mi"));
+  // A Unicode-aware end of word rather than \b, which is ASCII-only: a
+  // translated heading ending in "ç" or "ã" would never match \b.
+  const match = body.match(new RegExp(`^##\\s+${heading}(?![\\p{L}\\d])[^\\n]*\\n([\\s\\S]*?)(?=\\n##\\s|(?![\\s\\S]))`, "miu"));
   if (!match) return "";
   return match[1].replace(/<!--[\s\S]*?-->/g, "").trim();
 }

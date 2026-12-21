@@ -100,7 +100,11 @@ if (findings.length === 0) {
   process.exit(0);
 }
 
-const explanation = section(pullRequest().body, "Test changes");
+// Principle 7: a repository keeps its own language, so its PR template does
+// too. The heading is accepted in the languages this plugin's repos use.
+const HEADINGS = ["Test changes", "Mudanças nos testes", "Mudanças em testes", "Cambios en las pruebas", "Cambios en los tests"];
+const body = pullRequest().body;
+const explanation = HEADINGS.map((heading) => section(body, heading)).find(isRealText) ?? "";
 if (isRealText(explanation)) {
   for (const finding of findings) console.log(`::warning::${finding}`);
   console.log(`test-integrity: ${findings.length} test change(s), explained in the PR body:\n${explanation}`);

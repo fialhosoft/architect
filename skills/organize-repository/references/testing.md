@@ -151,7 +151,9 @@ code exists, so the failure is the bug being caught.
 deleted file, fewer test declarations, a new `skip`/`only`/`xfail`/`t.Skip`/
 `#[ignore]` marker, fewer assertions. Any finding fails the PR until its body
 has a `## Test changes` section with a real reason; then the findings print as
-warnings and in the job summary, apart from the code's verdict.
+warnings and in the job summary, apart from the code's verdict. The heading
+may be in the repository's language (`## Mudanças nos testes`, `## Cambios en
+las pruebas`).
 
 It does not forbid test edits, because refactors and removed features need
 them. It makes them a decision a human reads, instead of a side effect of

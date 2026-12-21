@@ -48,12 +48,13 @@ where bugs ship. Spec: `docs/specs/010-verification`.
 - **Fix: the upgrade table had no 0.9.2 row**, so `/upgrade` could not find
   repos still carrying the old `agent-merge` guard. Added, with the 0.10.0 rows.
 
-`evals/run.mjs` grew 26 cases (94 in all): twelve for fail-to-pass against
+`evals/run.mjs` grew 27 cases (95 in all): twelve for fail-to-pass against
 real `node:test` runs (proven, refused, suite fallback, `fix:` and plain "Fix"
 titles, no test, feature warning naming the file, dirty tree untouched,
 docs-only, a new fixture kept in place, leftover test output, e2e-only), eleven
 for test-integrity (including the false positives a review found: "should" in
-a renamed test, `model.fit(`, `regex.test(`, and a non-ASCII file name),
+a renamed test, `model.fit(`, `regex.test(`, a non-ASCII file name, and the
+"Test changes" heading in Portuguese),
 and guard-pr's verification checks (the "clean review" case now also needs a
 clean verification). The suite strips `BASE_REF`, `PR_TITLE`, `PR_BODY` and
 `GITHUB_*` from its environment so a developer's shell cannot decide a case.
