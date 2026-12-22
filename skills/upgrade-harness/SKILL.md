@@ -84,6 +84,7 @@ belongs to.
 | 0.10.0 | `grep -q unverified-pr .claude/hooks/guard-pr.mjs` | Re-copy `guard-pr.mjs`: tier 2+ PRs now also need `## Verification` from the `architect:verifier` agent in `notes.md` |
 | 0.10.0 | `grep -q "Test changes" .github/pull_request_template.md` and `test -f .github/ISSUE_TEMPLATE/bug.yml` | PR template gains "Verification" and "Test changes"; add the bug issue form (translated). Same text in the `open-pull-request` skill's body |
 | 0.10.0 | `grep -q fail-to-pass AGENTS.md` (or the repo's instruction file) and `grep -q verifier .claude/skills/develop-feature/SKILL.md .claude/skills/fix-bug/SKILL.md` | Port rule 2 and rule 8 of `templates/AGENTS.md` and the 0.10.0 paragraphs of `develop-feature`, `fix-bug`, `open-pull-request`, in the repo's language — `references/testing.md` "Proving a test proves something" |
+| 0.10.1 | `grep -q GIT_GLOBAL .claude/hooks/guard-bash.mjs` | Re-copy `guard-bash.mjs`: commits from a worktree on a feature branch stop being refused, and `git -C` no longer skips the git rules |
 
 The 0.7.1 ordering row is not academic: if this repository hit the ordering bug this
 skill's own migration is trying to fix, applying stage L's updated files is

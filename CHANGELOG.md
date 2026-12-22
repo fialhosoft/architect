@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.10.1
+
+- **`guard-bash` asks the right repository whether it is on the production
+  branch.** It ran `git branch --show-current` in `CLAUDE_PROJECT_DIR`, so a
+  commit from a worktree on a feature branch was refused whenever the main
+  checkout sat on main, and so was a commit in any second repository. Agents
+  learned `git -C <dir> commit` to get past it, which also walked past every
+  other git rule: `git -C . push --force` was allowed. The hook now starts at
+  the event's `cwd`, follows `cd` and honours `git -C`, and strips git's global
+  options (`-C`, `-c`, `--git-dir`, ...) before matching. Seven eval cases, four
+  of which fail on 0.9.1.
+
 ## 0.10.0
 
 Verification an agent cannot talk its way past. The harness already asked for

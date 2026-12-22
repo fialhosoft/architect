@@ -370,6 +370,45 @@ const cases = [
     }),
   ),
 
+  // --- guard-bash: which repository a commit lands in -------------------
+  // The production-branch check used to ask CLAUDE_PROJECT_DIR. A worktree on a
+  // feature branch (main checkout on main) was refused, and `git -C` walked past
+  // every git rule. These cases put a worktree beside the fixture.
+  ...(() => {
+    const wt = `${root}-wt`;
+    const addWorktree = () => git("worktree", "add", "-q", "-b", "feat/wt", wt);
+    const dropWorktree = () => {
+      git("worktree", "remove", "--force", wt);
+      git("branch", "-q", "-D", "feat/wt");
+    };
+    const bash = (command, cwd) => hook("guard-bash.mjs", { tool_name: "Bash", cwd, tool_input: { command } });
+    return [
+      { name: "guard-bash: refuses a commit in the project root on main", ...bash("git commit -m x", root), expect: 0, contains: "You are on main" },
+      {
+        name: "guard-bash: allows a commit in a worktree on a feature branch",
+        setup: addWorktree, teardown: dropWorktree,
+        ...bash("git commit -m x", wt), expect: 0, notContains: "permissionDecision",
+      },
+      {
+        name: "guard-bash: refuses `cd <main checkout> && git commit` from a worktree",
+        setup: addWorktree, teardown: dropWorktree,
+        ...bash(`cd "${root}" && git commit -m x`, wt), expect: 0, contains: "You are on main",
+      },
+      {
+        name: "guard-bash: refuses `git -C <main checkout> commit` from a worktree",
+        setup: addWorktree, teardown: dropWorktree,
+        ...bash(`git -C "${root}" commit -m x`, wt), expect: 0, contains: "You are on main",
+      },
+      {
+        name: "guard-bash: allows `git -C <worktree> commit` from the project root",
+        setup: addWorktree, teardown: dropWorktree,
+        ...bash(`git -C "${wt}" commit -m x`, root), expect: 0, notContains: "permissionDecision",
+      },
+      { name: "guard-bash: refuses `git -C . push --force`", ...bash("git -C . push --force origin feat/x", root), expect: 0, contains: "Force push blocked" },
+      { name: "guard-bash: refuses `git -c x=y push origin main`", ...bash("git -c core.pager=cat push origin main", root), expect: 0, contains: "Pushing to main blocked" },
+    ];
+  })(),
+
   // --- guard-edit -------------------------------------------------------
   {
     name: "guard-edit: refuses a tier-3 path with no approved plan",

@@ -32,7 +32,7 @@ denial message what the escape is.
 | Event | Script | Prevents |
 |-------|--------|----------|
 | `SessionStart` | `session-start.mjs` | starting blind: which change is in flight, what tier, what is still unanswered, is the tree clean |
-| `PreToolUse(Bash)` | `guard-bash.mjs` | force push, push to the production branch, committing on it, `rm -rf`, printing `.env` |
+| `PreToolUse(Bash)` | `guard-bash.mjs` | force push, push to the production branch, committing on it (asked of the repository the command runs in: event `cwd`, `cd`, `git -C`), `rm -rf`, printing `.env` |
 | `PreToolUse(Bash)` | `guard-pr.mjs` | opening a PR for a tier ≥ 2 spec with no `spec-reviewer` findings recorded, or (since 0.10.0) with no `## Verification` from the `verifier` agent, or with a ❌ in either. Escape hatches: `ARCHITECT_ALLOW_UNREVIEWED_PR=1` (both), `ARCHITECT_ALLOW_UNVERIFIED_PR=1` (verification only) |
 | `PreToolUse(Edit\|Write)` | `guard-edit.mjs` | editing a tier-3 path with no human-approved plan |
 | `PostToolUse(…)` | `track-work.mjs` | (bookkeeping) records when code changed and when verification last passed |
