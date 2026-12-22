@@ -153,6 +153,59 @@ function writeManifest(overrides = {}) {
   }
 }
 
+// ---------------------------------------------------------------- helpers for 0.10.0 cases
+
+/** Commits `files` (and deletes `removed`) on branch `name`, cut from `from`. */
+function commitOn(name, from, files, removed = []) {
+  git("checkout", "-qB", name, from);
+  for (const [path, content] of Object.entries(files)) write(path, content);
+  for (const path of removed) rmSync(join(root, path), { force: true });
+  git("add", "-A");
+  git("commit", "-qm", name);
+}
+
+/** Teardown: back on main with a clean tree, the case's branches gone. */
+const backToMain = (...branches) => () => {
+  git("checkout", "-qf", "main");
+  git("clean", "-qfd");
+  for (const branch of branches) git("branch", "-qD", branch);
+};
+
+// fail-to-pass needs tests that really run. node:test ships with Node, so the
+// fixture needs nothing installed.
+const BUGGY = "export const add = (a, b) => a - b;\n";
+const FIXED = "export const add = (a, b) => a + b;\n";
+const REAL_TEST =
+  'import { test } from "node:test";\nimport assert from "node:assert";\nimport { add } from "./calc.mjs";\n' +
+  'test("adds", () => assert.strictEqual(add(2, 2), 4));\n';
+const HOLLOW_TEST =
+  'import { test } from "node:test";\nimport assert from "node:assert";\nimport { add } from "./calc.mjs";\n' +
+  'test("add exists", () => assert.ok(typeof add === "function"));\n';
+
+/** A base branch where `add` is buggy, with its own manifest. */
+function ftpBase(commands) {
+  commitOn("ftp-base", "main", {
+    ".architect.json": JSON.stringify({
+      productionBranch: "main",
+      specs: { dir: "docs/specs" },
+      tests: { globs: ["**/*.test.mjs"] },
+      commands,
+    }, null, 2),
+    ".gitignore": ".claude/.architect-*\n",
+    "src/calc.mjs": BUGGY,
+  });
+}
+
+/** AC-105: whatever the verdict, the tree is clean and holds the PR's source. */
+function cleanAndFixed() {
+  const left = git("status", "--porcelain").trim();
+  if (left) return `working tree not restored: ${left}`;
+  // Line endings follow the checkout's own rules (CRLF under autocrlf on
+  // Windows), which is exactly what a restore must reproduce.
+  const now = readFileSync(join(root, "src/calc.mjs"), "utf8").replace(/\r\n/g, "\n");
+  return now === FIXED ? null : "src/calc.mjs does not hold the PR's version after the run";
+}
+
 // ---------------------------------------------------------------- cases
 
 const hook = (name, payload) => ({
@@ -293,7 +346,6 @@ const cases = [
     ["git push --force origin main", "Force push blocked"],
     ["git push origin HEAD:main", "Pushing to main blocked"],
     ["cd sub && git push -f", "Force push blocked"],
-    ["gh pr merge 3 --squash", "Merging is the human"],
     ["rm -rf ./tmp", "Recursive force delete"],
     ["cat .env", "Reading .env blocked"],
     ["bash <<EOF\nrm -rf /tmp/x\nEOF", "Recursive force delete"],
@@ -305,7 +357,7 @@ const cases = [
     expect: 0,
     contains,
   })),
-  ...["npm test", "git push origin feat/x", "gh pr create --fill", "rm dist/a.js"
+  ...["npm test", "git push origin feat/x", "gh pr create --fill", "gh pr merge 3 --squash", "rm dist/a.js"
     // A PR body or commit message that mentions the command is data, not a
     // command: refusing it taught agents to route around the guard.
     , "gh pr create --body-file - <<'EOF'\nnever run rm -rf here\nEOF"
@@ -425,14 +477,51 @@ const cases = [
     contains: "unresolved",
   },
   {
-    name: "guard-pr: allows once the review is clean",
+    name: "guard-pr: AC-108 refuses a clean review with no verification section",
     setup: () => {
       git("checkout", "-qB", "feat/001-thing");
       write("docs/specs/001-thing/notes.md", "## Review — spec 001\nAC-001 ✅ traced\n");
     },
     ...hook("guard-pr.mjs", { tool_name: "Bash", tool_input: { command: "gh pr create --fill" } }),
     expect: 0,
+    contains: "architect:verifier",
+    teardown: () => rmSync(join(root, "docs/specs/001-thing/notes.md"), { force: true }),
+  },
+  {
+    name: "guard-pr: AC-108 refuses when the verifier found a criterion failing",
+    setup: () => {
+      git("checkout", "-qB", "feat/001-thing");
+      write("docs/specs/001-thing/notes.md",
+        "## Review — spec 001\nAC-001 ✅ traced\n\n## Verification\nAC-001 ❌ blank page after submit\n");
+    },
+    ...hook("guard-pr.mjs", { tool_name: "Bash", tool_input: { command: "gh pr create --fill" } }),
+    expect: 0,
+    contains: "failed when the application was used",
+    teardown: () => rmSync(join(root, "docs/specs/001-thing/notes.md"), { force: true }),
+  },
+  {
+    name: "guard-pr: allows once the review is clean and the verification passed",
+    setup: () => {
+      git("checkout", "-qB", "feat/001-thing");
+      write("docs/specs/001-thing/notes.md",
+        "## Review — spec 001\nAC-001 ✅ traced\n\n## Verification\nAC-001 ✅ responds, screenshot ok\n");
+    },
+    ...hook("guard-pr.mjs", { tool_name: "Bash", tool_input: { command: "gh pr create --fill" } }),
+    expect: 0,
     notContains: "permissionDecision",
+    teardown: () => rmSync(join(root, "docs/specs/001-thing/notes.md"), { force: true }),
+  },
+  {
+    name: "guard-pr: ARCHITECT_ALLOW_UNVERIFIED_PR skips only the verification check",
+    setup: () => {
+      git("checkout", "-qB", "feat/001-thing");
+      write("docs/specs/001-thing/notes.md", "## Review — spec 001\nAC-001 ✅ traced\n");
+    },
+    ...hook("guard-pr.mjs", { tool_name: "Bash", tool_input: { command: "gh pr create --fill" } }),
+    env: { ARCHITECT_ALLOW_UNVERIFIED_PR: "1" },
+    expect: 0,
+    notContains: "permissionDecision",
+    teardown: () => rmSync(join(root, "docs/specs/001-thing/notes.md"), { force: true }),
   },
   {
     name: "guard-pr: allows on a branch that doesn't match the spec convention",
@@ -668,6 +757,327 @@ const cases = [
     expect: 0,
     notContains: "first",
   },
+
+  // --- fail-to-pass (0.10.0) ---------------------------------------------
+  {
+    name: "fail-to-pass: AC-101 AC-105 a regression test that fails on base is proven, tree restored",
+    setup: () => {
+      ftpBase({ testFiles: "node --test {files}" });
+      commitOn("fix/add", "ftp-base", { "src/calc.mjs": FIXED, "src/calc.test.mjs": REAL_TEST });
+    },
+    ...script("fail-to-pass.mjs"),
+    env: { BASE_REF: "ftp-base" },
+    expect: 0,
+    contains: "proven",
+    check: cleanAndFixed,
+    teardown: backToMain("fix/add", "ftp-base"),
+  },
+  {
+    name: "fail-to-pass: AC-101 AC-105 a test that passes without the fix is refused, tree restored",
+    setup: () => {
+      ftpBase({ testFiles: "node --test {files}" });
+      commitOn("fix/add", "ftp-base", { "src/calc.mjs": FIXED, "src/calc.test.mjs": HOLLOW_TEST });
+    },
+    ...script("fail-to-pass.mjs"),
+    env: { BASE_REF: "ftp-base" },
+    expect: 1,
+    contains: "already pass(es) on ftp-base",
+    check: cleanAndFixed,
+    teardown: backToMain("fix/add", "ftp-base"),
+  },
+  {
+    name: "fail-to-pass: AC-101 falls back to the whole suite without commands.testFiles",
+    setup: () => {
+      ftpBase({ test: "node --test src/*.test.mjs" });
+      commitOn("fix/add", "ftp-base", { "src/calc.mjs": FIXED, "src/calc.test.mjs": REAL_TEST });
+    },
+    ...script("fail-to-pass.mjs"),
+    env: { BASE_REF: "ftp-base" },
+    expect: 0,
+    contains: "the test suite fail(s) on ftp-base",
+    teardown: backToMain("fix/add", "ftp-base"),
+  },
+  {
+    name: "fail-to-pass: AC-101 a fix: title marks a bug fix on any branch name",
+    setup: () => {
+      ftpBase({ testFiles: "node --test {files}" });
+      commitOn("calc-work", "ftp-base", { "src/calc.mjs": FIXED, "src/calc.test.mjs": HOLLOW_TEST });
+    },
+    ...script("fail-to-pass.mjs"),
+    env: { BASE_REF: "ftp-base", PR_TITLE: "fix(calc): add adds" },
+    expect: 1,
+    contains: "Not proven",
+    teardown: backToMain("calc-work", "ftp-base"),
+  },
+  {
+    name: "fail-to-pass: AC-102 a bug fix with no test change is refused",
+    setup: () => {
+      ftpBase({ testFiles: "node --test {files}" });
+      commitOn("fix/add", "ftp-base", { "src/calc.mjs": FIXED });
+    },
+    ...script("fail-to-pass.mjs"),
+    env: { BASE_REF: "ftp-base" },
+    expect: 1,
+    contains: "A regression test is missing",
+    teardown: backToMain("fix/add", "ftp-base"),
+  },
+  {
+    name: "fail-to-pass: AC-103 a feature's test that already passed on base is a warning",
+    setup: () => {
+      ftpBase({ testFiles: "node --test {files}" });
+      commitOn("feat/add", "ftp-base", { "src/calc.mjs": FIXED, "src/calc.test.mjs": HOLLOW_TEST });
+    },
+    ...script("fail-to-pass.mjs"),
+    env: { BASE_REF: "ftp-base" },
+    expect: 0,
+    contains: "src/calc.test.mjs already pass",
+    teardown: backToMain("feat/add", "ftp-base"),
+  },
+  {
+    name: "fail-to-pass: AC-104 refuses to swap files over uncommitted work",
+    setup: () => {
+      ftpBase({ testFiles: "node --test {files}" });
+      commitOn("fix/add", "ftp-base", { "src/calc.mjs": FIXED, "src/calc.test.mjs": REAL_TEST });
+      write("src/calc.mjs", "export const add = (a, b) => a + b; // wip\n");
+    },
+    ...script("fail-to-pass.mjs"),
+    env: { BASE_REF: "ftp-base" },
+    expect: 2,
+    contains: "uncommitted changes",
+    check: () =>
+      readFileSync(join(root, "src/calc.mjs"), "utf8").includes("// wip") ? null : "the uncommitted edit was lost",
+    teardown: backToMain("fix/add", "ftp-base"),
+  },
+  {
+    name: "fail-to-pass: a docs-only change has nothing to prove",
+    setup: () => {
+      ftpBase({ testFiles: "node --test {files}" });
+      commitOn("fix/typo", "ftp-base", { "README.md": "# typo fixed\n" });
+    },
+    ...script("fail-to-pass.mjs"),
+    env: { BASE_REF: "ftp-base" },
+    expect: 0,
+    contains: "nothing to prove",
+    teardown: backToMain("fix/typo", "ftp-base"),
+  },
+
+  {
+    name: "fail-to-pass: AC-101 a plain 'Fix …' title counts as a bug fix",
+    setup: () => {
+      ftpBase({ testFiles: "node --test {files}" });
+      commitOn("calc-work", "ftp-base", { "src/calc.mjs": FIXED, "src/calc.test.mjs": HOLLOW_TEST });
+    },
+    ...script("fail-to-pass.mjs"),
+    env: { BASE_REF: "ftp-base", PR_TITLE: "Fix add returning the difference" },
+    expect: 1,
+    contains: "Not proven",
+    teardown: backToMain("calc-work", "ftp-base"),
+  },
+  {
+    name: "fail-to-pass: AC-101 a fixture new in the PR stays in place, so it cannot fake a failure",
+    setup: () => {
+      ftpBase({ testFiles: "node --test {files}" });
+      commitOn("fix/add", "ftp-base", {
+        "src/calc.mjs": FIXED,
+        "src/fixtures/two.mjs": "export const two = 2;\n",
+        "src/calc.test.mjs":
+          'import { test } from "node:test";\nimport assert from "node:assert";\nimport { add } from "./calc.mjs";\n' +
+          'import { two } from "./fixtures/two.mjs";\ntest("fixture loads", () => assert.ok(two && typeof add === "function"));\n',
+      });
+    },
+    ...script("fail-to-pass.mjs"),
+    env: { BASE_REF: "ftp-base" },
+    expect: 1,
+    contains: "Not proven",
+    check: () => (git("status", "--porcelain").trim() ? "tree not restored" : null),
+    teardown: backToMain("fix/add", "ftp-base"),
+  },
+  {
+    name: "fail-to-pass: AC-105 output a test run leaves behind is not a restore failure",
+    setup: () => {
+      ftpBase({ testFiles: "node --test {files}" });
+      commitOn("fix/add", "ftp-base", {
+        "src/calc.mjs": FIXED,
+        "src/calc.test.mjs": REAL_TEST.replace(
+          'import { add } from "./calc.mjs";\n',
+          'import { add } from "./calc.mjs";\nimport { writeFileSync } from "node:fs";\nwriteFileSync("coverage-" + Date.now() + ".txt", "x");\n',
+        ),
+      });
+    },
+    ...script("fail-to-pass.mjs"),
+    env: { BASE_REF: "ftp-base" },
+    expect: 0,
+    contains: "proven",
+    teardown: backToMain("fix/add", "ftp-base"),
+  },
+  {
+    name: "fail-to-pass: end-to-end tests (tests.e2e) are left to the verifier, with a warning",
+    setup: () => {
+      ftpBase({ testFiles: "node --test {files}" });
+      commitOn("fix/add", "ftp-base", {
+        ".architect.json": JSON.stringify({
+          productionBranch: "main", specs: { dir: "docs/specs" },
+          tests: { globs: ["**/*.test.mjs", "e2e/**/*.spec.mjs"], e2e: ["e2e/**"] },
+          commands: { testFiles: "node --test {files}" },
+        }),
+        "src/calc.mjs": FIXED,
+        "e2e/add.spec.mjs": "throw new Error('needs a browser');\n",
+      });
+    },
+    ...script("fail-to-pass.mjs"),
+    env: { BASE_REF: "ftp-base" },
+    expect: 0,
+    contains: "Only end-to-end tests changed",
+    teardown: backToMain("fix/add", "ftp-base"),
+  },
+  {
+    name: "test-integrity: renaming 'should add' to 'adds' is not a weaker test",
+    setup: () => {
+      commitOn("ti-base", "main", {
+        "src/thing/index.test.ts":
+          "it('AC-001: should respond', () => { expect(a).toBe(1); });\nit('AC-002: should retry', () => {});\n",
+      });
+      commitOn("feat/rename", "ti-base", {
+        "src/thing/index.test.ts": "it('AC-001: responds', () => { expect(a).toBe(1); });\nit('AC-002: retries', () => {});\n",
+      });
+    },
+    ...script("test-integrity.mjs"),
+    env: { BASE_REF: "ti-base" },
+    expect: 0,
+    teardown: backToMain("feat/rename", "ti-base"),
+  },
+  {
+    name: "test-integrity: method calls like model.fit( and regex.test( are not markers or tests",
+    setup: () => commitOn("feat/ml", "main", {
+      "src/thing/index.test.ts":
+        "it('AC-001: responds', () => { model.fit(x, y); expect(/a/.test(s)).toBe(true); });\nit('AC-002: retries', () => {});\n",
+    }),
+    ...script("test-integrity.mjs"),
+    expect: 0,
+    teardown: backToMain("feat/ml"),
+  },
+  {
+    name: "test-integrity: AC-106 a deleted test with a non-ASCII name is seen",
+    setup: () => {
+      commitOn("ti-base", "main", { "src/thing/ação.test.ts": "it('a', () => {});\n" });
+      commitOn("feat/drop", "ti-base", {}, ["src/thing/ação.test.ts"]);
+    },
+    ...script("test-integrity.mjs"),
+    env: { BASE_REF: "ti-base" },
+    expect: 1,
+    contains: "ação.test.ts: test file deleted",
+    teardown: backToMain("feat/drop", "ti-base"),
+  },
+  {
+    name: "test-integrity: AC-107 an explanation starting with 'No' is still an explanation",
+    setup: () => commitOn("feat/drop", "main", {}, ["src/thing/index.test.ts"]),
+    ...script("test-integrity.mjs"),
+    env: { PR_BODY: "## Test changes\nNo longer needed: the thing module is removed in this PR.\n" },
+    expect: 0,
+    contains: "explained in the PR body",
+    teardown: backToMain("feat/drop"),
+  },
+
+  // --- test-integrity (0.10.0) -------------------------------------------
+  {
+    name: "test-integrity: a new test file with no markers is clean",
+    setup: () => commitOn("feat/more", "main", { "src/thing/more.test.ts": "it('more', () => { expect(1).toBe(1); });\n" }),
+    ...script("test-integrity.mjs"),
+    expect: 0,
+    contains: "no test was deleted",
+    teardown: backToMain("feat/more"),
+  },
+  {
+    name: "test-integrity: AC-106 a deleted test file is refused",
+    setup: () => commitOn("feat/drop", "main", {}, ["src/thing/index.test.ts"]),
+    ...script("test-integrity.mjs"),
+    expect: 1,
+    contains: "src/thing/index.test.ts: test file deleted",
+    teardown: backToMain("feat/drop"),
+  },
+  {
+    name: "test-integrity: AC-106 a lower test count is refused",
+    setup: () => commitOn("feat/fewer", "main", { "src/thing/index.test.ts": "it('AC-001: responds', () => {});\n" }),
+    ...script("test-integrity.mjs"),
+    expect: 1,
+    contains: "test count went from 2 to 1",
+    teardown: backToMain("feat/fewer"),
+  },
+  {
+    name: "test-integrity: AC-106 an added .skip is refused",
+    setup: () => commitOn("feat/skip", "main", {
+      "src/thing/index.test.ts": "it('AC-001: responds', () => {});\nit.skip('AC-002: retries', () => {});\n",
+    }),
+    ...script("test-integrity.mjs"),
+    expect: 1,
+    contains: "adds a skip/only/disable marker",
+    teardown: backToMain("feat/skip"),
+  },
+  {
+    name: "test-integrity: AC-106 xUnit [Fact(Skip = ...)] and lost Assert calls are seen",
+    setup: () => {
+      commitOn("ti-base", "main", {
+        "tests/RouteTests.test.ts":
+          "[Fact]\npublic void Adds() { Assert.Equal(4, Add(2, 2)); }\n[Fact]\npublic void Keeps() { Assert.True(ok); }\n",
+      });
+      commitOn("feat/cs", "ti-base", {
+        "tests/RouteTests.test.ts":
+          "[Fact]\npublic void Adds() { }\n[Fact(Skip = \"flaky\")]\npublic void Keeps() { Assert.True(ok); }\n",
+      });
+    },
+    ...script("test-integrity.mjs"),
+    env: { BASE_REF: "ti-base" },
+    expect: 1,
+    check: (out) =>
+      out.includes("adds a skip/only/disable marker") && out.includes("assertions went from 2 to 1")
+        ? null
+        : "expected both the Skip marker and the lost Assert.Equal",
+    teardown: backToMain("feat/cs", "ti-base"),
+  },
+  {
+    name: "test-integrity: AC-106 removed assertions are refused",
+    setup: () => {
+      commitOn("ti-base", "main", {
+        "src/thing/index.test.ts":
+          "it('AC-001: responds', () => { expect(a).toBe(1); });\nit('AC-002: retries', () => { expect(b).toBe(2); });\n",
+      });
+      commitOn("feat/weaker", "ti-base", {
+        "src/thing/index.test.ts": "it('AC-001: responds', () => {});\nit('AC-002: retries', () => {});\n",
+      });
+    },
+    ...script("test-integrity.mjs"),
+    env: { BASE_REF: "ti-base" },
+    expect: 1,
+    contains: "assertions went from 2 to 0",
+    teardown: backToMain("feat/weaker", "ti-base"),
+  },
+  {
+    name: "test-integrity: AC-107 an explained test change passes as a warning",
+    setup: () => commitOn("feat/drop", "main", {}, ["src/thing/index.test.ts"]),
+    ...script("test-integrity.mjs"),
+    env: { PR_BODY: "## Summary\nx\n\n## Test changes\nThe thing module is removed in this PR, so its tests go with it.\n\n## Checklist\n" },
+    expect: 0,
+    contains: "explained in the PR body",
+    teardown: backToMain("feat/drop"),
+  },
+  {
+    name: "test-integrity: AC-107 the heading in the repository's language counts",
+    setup: () => commitOn("feat/drop", "main", {}, ["src/thing/index.test.ts"]),
+    ...script("test-integrity.mjs"),
+    env: { PR_BODY: "## O que muda\nx\n\n## Mudanças nos testes\nO módulo thing sai neste PR, então os testes dele saem junto.\n" },
+    expect: 0,
+    contains: "explained in the PR body",
+    teardown: backToMain("feat/drop"),
+  },
+  {
+    name: "test-integrity: AC-107 a placeholder is not an explanation",
+    setup: () => commitOn("feat/drop", "main", {}, ["src/thing/index.test.ts"]),
+    ...script("test-integrity.mjs"),
+    env: { PR_BODY: "## Test changes\n<!-- Why did a test get weaker? -->\nnone\n" },
+    expect: 1,
+    contains: "does not say why",
+    teardown: backToMain("feat/drop"),
+  },
 ];
 
 // ---------------------------------------------------------------- runner
@@ -678,7 +1088,14 @@ recording = false; // from here on, writes are case setup, not fixture
 // Never inherit the developer's own event sink: a machine with
 // ARCHITECT_EVENTS_FILE set (that is the point of the variable) would otherwise
 // receive the suite's fake events in the real dashboard feed.
-const { ARCHITECT_EVENTS_FILE: _ignored, ARCHITECT_SKIP_STOP: _s, ARCHITECT_SKIP_VISUAL: _v, ...baseEnv } = process.env;
+const {
+  ARCHITECT_EVENTS_FILE: _ignored, ARCHITECT_SKIP_STOP: _s, ARCHITECT_SKIP_VISUAL: _v,
+  ARCHITECT_ALLOW_UNREVIEWED_PR: _r, ARCHITECT_ALLOW_UNVERIFIED_PR: _u,
+  // The PR gates read these from CI; a developer shell that happens to export
+  // one would otherwise decide a case's verdict.
+  BASE_REF: _b, PR_TITLE: _t, PR_BODY: _p, GITHUB_HEAD_REF: _h, GITHUB_STEP_SUMMARY: _g,
+  ...baseEnv
+} = process.env;
 
 for (const testCase of cases) {
   restore();

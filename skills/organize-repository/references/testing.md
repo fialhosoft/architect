@@ -106,9 +106,104 @@ Screenshots section shows the human the same thing.
 Visual regression suites (pixel diffs in CI) are a different, heavier tool:
 worth it for a design system, rarely for an app whose screens change weekly.
 
+## Proving a test proves something
+
+Since 0.10.0 three checks stand between "the agent says it is tested" and
+"it is". They exist because nobody reads the code in the repositories this
+harness serves, so a test that asserts nothing, or a test quietly switched off,
+is the gap a bug ships through.
+
+### Fail-to-pass: the regression test fails without the fix
+
+`scripts/fail-to-pass.mjs`, in `pr-evidence.yml`. It keeps the PR's tests,
+puts the base branch's source back, runs them, and puts the PR's source back.
+
+- A **bug fix** (title `fix…`, branch `fix/…`) fails unless at least one added
+  or changed test fails on the base source. A fix with no test change fails
+  outright.
+- **Anything else**: a new test that already passed on the base is reported as
+  a warning. It may not prove anything the change did.
+
+It swaps files in place, so it refuses when the files it would swap have
+uncommitted changes (exit 2), and always restores them with `git checkout`.
+Untracked output a test run leaves behind (coverage, reports) does not matter.
+Locally: commit, then `node scripts/fail-to-pass.mjs --fix`. Give it
+`commands.testFiles` (see `ecosystems.md`) for a per-file verdict.
+
+Two `tests` keys in `.architect.json` tune it:
+
+- `tests.e2e`: globs for tests that need a running app (Playwright). They stay
+  in `tests.globs` for trace-check, but fail-to-pass leaves them out; a fix
+  proven only by one gets a warning and relies on the verifier.
+- `tests.support`: fixtures and helpers beyond the defaults (`conftest.py`,
+  `fixtures/`, `__mocks__/`, `test-utils/`, `testdata/`, and anything under
+  `tests/`, `test/`, `spec/`, `e2e/`). They stay at the PR's version during
+  the base run, so a new test cannot "fail on base" just because its fixture
+  is missing there.
+
+A test can fail on base because what it imports does not exist there yet. For a
+feature that is expected, which is why only fixes are held to it: in a fix the
+code exists, so the failure is the bug being caught.
+
+### Test integrity: no test deleted, skipped or weakened in silence
+
+`scripts/test-integrity.mjs`, in `pr-evidence.yml`. Per test file, base vs PR:
+deleted file, fewer test declarations, a new `skip`/`only`/`xfail`/`t.Skip`/
+`#[ignore]` marker, fewer assertions. Any finding fails the PR until its body
+has a `## Test changes` section with a real reason; then the findings print as
+warnings and in the job summary, apart from the code's verdict. The heading
+may be in the repository's language (`## Mudanças nos testes`, `## Cambios en
+las pruebas`).
+
+It does not forbid test edits, because refactors and removed features need
+them. It makes them a decision a human reads, instead of a side effect of
+getting CI green. Telling an agent "do not touch the tests" changes little;
+a check plus a written reason does.
+
+### The verifier: someone other than the builder uses it
+
+The `architect:verifier` agent (plugin agent, fresh context, never edits code)
+starts the app, does what each acceptance criterion describes through the
+interface a user has, tries one edge per criterion, reads the console and saves
+a screenshot per item. It writes `## Verification` into the spec's `notes.md`,
+and `guard-pr` refuses the PR on tier 2+ without it or with a ❌ in it.
+
+This is the generator/evaluator split: an agent grading its own output
+overrates it, a separate one with the criteria and a browser does not share the
+assumptions that produced the bug.
+
+### What was checked by hand becomes a test
+
+A screenshot or a verifier pass proves the change worked once. For each
+user-facing criterion on a screen, write an end-to-end test (Playwright for
+the web) that walks the same flow and **names the criterion id**, so
+`trace-check` counts it and CI repeats it on every later change. The verifier's
+report ends with the flows worth this. Keep the suite small and on the critical
+path (see "Test layers").
+
+### Mutation testing on the changed lines: a signal, not a gate
+
+A test that covers a line and asserts nothing about it passes coverage and
+proves nothing. Mutation testing changes the code (flips a `+`, drops a
+condition) and checks some test fails. Run it **only on the files the PR
+changed**, as a report:
+
+| Ecosystem | Tool | Diff-only mode |
+|-----------|------|----------------|
+| JS/TS | StrykerJS | `--mutate <changed files>`, `--incremental` with the cache in CI cache |
+| Python | mutmut | `paths_to_mutate` set to the changed files |
+| Rust | cargo-mutants | `--in-diff <diff file>` |
+| JVM | PIT | `scmMutationCoverage` / changed classes |
+
+Not a gate in the templates: too slow and too tool-specific to keep green on
+every PR. Worth running when a change touches the money path or a core rule, or
+when the verifier keeps finding bugs the tests missed.
+
 ## Wiring into CI
 
 - The fast suite on every PR, inside the reusable quality workflow.
+- `pr-evidence.yml` beside `ci.yml`: test integrity and fail-to-pass. Its own
+  workflow because it re-runs when the PR title or body is edited.
 - Integration tests needing a database as their own job with a service container.
 - Upload a machine-readable report so failures are visible in the PR without
   opening logs.

@@ -110,7 +110,7 @@ tier 0  →  just do it
 tier 1  →  branch → implement → verify → changeset → commit → PR
 tier 2  →  /spec → /plan → branch → /implement → verify → changeset → commit → PR
 tier 3  →  /spec → /plan → HUMAN APPROVES → /implement → … → PR
-                                                            →  YOU merge
+                                                            →  merge (you, or the agent when you ask)
 ```
 
 The tier is computed from the paths a change touches, in `.architect.json`. An
@@ -118,13 +118,18 @@ agent may raise its own tier; it may never lower one. Tier 3 here is
 {{schema, migrations, auth, money path, workflows}}.
 
 1. **Every change needs a {{changeset/conventional commit}}.** CI fails without it.
-2. **Every behaviour change needs a test.** A bug fixed without a regression test
-   comes back.
+2. **Every behaviour change needs a test, and a bug starts with one.** Reproduce
+   a reported bug as a failing test before touching the code. CI runs that test
+   against `{{PRODUCTION_BRANCH}}`'s code and fails the PR if it passes there
+   (`fail-to-pass`). Never delete, skip or weaken a test to get green: fix the
+   code. A test change you mean goes under "Test changes" in the PR body, or CI
+   fails (`test-integrity`).
 3. **`{{VERIFY_COMMAND}}` must pass** before the task is considered done.
 4. **Migrations are always additive.** They run before the deploy; a destructive
    one takes down the version still serving traffic. See `docs/DEPLOY.md`.
-5. **The agent commits and opens the pull request; the human merges.** Never
-   commit directly to `{{PRODUCTION_BRANCH}}`.
+5. **The agent commits and opens the pull request. It merges only when the
+   human asks for it in the conversation**, never on its own initiative, and
+   never with failing checks. Never commit directly to `{{PRODUCTION_BRANCH}}`.
 6. **A UI change is not done until someone has looked at it.** Open the page —
    the dev server in `.claude/launch.json` or the PR's preview — in the browser
    tool, or save a capture with `node scripts/capture-screen.mjs <url>`, and
@@ -133,6 +138,11 @@ agent may raise its own tier; it may never lower one. Tier 3 here is
    `ui.paths` with no screenshot since. <!-- delete for repos with no UI -->
 7. **Issues an agent may pick up carry `agente:aprovada`**, set by a human. The
    `nivel:N` label is the tier. A PR that resolves an issue says `Closes #N`.
+8. **The builder does not grade its own work.** Before the PR on tier 2+, the
+   `architect:verifier` agent runs the app against each criterion in a fresh
+   context and writes `## Verification` in `notes.md`; `gh pr create` is refused
+   without it. A flow it checked by hand that matters becomes an end-to-end test
+   named with the criterion id.
 
 ## Environments
 

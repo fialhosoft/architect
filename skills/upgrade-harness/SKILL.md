@@ -75,10 +75,16 @@ belongs to.
 | 0.9.0 | `test -f .github/labels.json -a -f .github/ISSUE_TEMPLATE/idea.yml` (or its translated name); PR template has `Closes #` | Stage D additions — `references/git-flow.md` "Labels and issues". `sync-labels.mjs --apply` only with the human's yes |
 | 0.9.0 | `docs.architecture` set and `grep -q '```mermaid' <that file>` | Write it from `templates/docs/architecture.md` — `references/manifest.md` |
 | 0.9.1 | `grep -q globSource scripts/trace-check.mjs scripts/spec-freshness.mjs .claude/hooks/_lib.mjs` | Re-copy the three files; brace globs in `tests.globs` and `owns` start matching |
-| 0.9.2 | `grep -q GIT_GLOBAL .claude/hooks/guard-bash.mjs` | Re-copy `guard-bash.mjs`: commits from a worktree on a feature branch stop being refused, and `git -C` no longer skips the git rules |
 | 0.9.1 | `grep -q duplicates scripts/trace-check.mjs` and `grep -q ARTICLE_HEADINGS scripts/constitution-check.mjs` | Re-copy both scripts |
 | 0.9.1 | `grep -q dropHeredocBodies .claude/hooks/guard-bash.mjs` | Re-copy `guard-bash.mjs`; if the repo added its own rules, port them over |
 | 0.9.1 | `grep -q opaque scripts/env-contract.mjs` | Re-copy `env-contract.mjs`, run it, and declare what it now finds. With `smoke-test.mjs` that is `EXPECTED_DB_ENDPOINT`, `EXPECTED_VERSION`, `HEALTH_SECRET`, `BYPASS_SECRET`: until declared, the gate fails CI |
+| 0.9.2 | `grep -q agent-merge .claude/hooks/guard-bash.mjs` or `grep -q "gh pr merge" .claude/settings.json` (should be absent) | Re-copy `guard-bash.mjs` (port any rules the repo added), drop the `gh pr merge` deny from `.claude/settings.json`, and copy rule 5 of `templates/AGENTS.md` (merge only when the human asks) |
+| 0.10.0 | `test -f scripts/fail-to-pass.mjs -a -f scripts/test-integrity.mjs -a -f scripts/_diff.mjs -a -f .github/workflows/pr-evidence.yml` | Copy the three scripts and `templates/workflows/pr-evidence.yml` (adapt setup/install/branch like `ci.yml`). Set `commands.test` if missing and `commands.testFiles` where the ecosystem addresses tests by file (`references/ecosystems.md`). Run both on a clean tree before committing. Needs `tests.globs` — if the repo has none yet, apply stage B first |
+| 0.10.0 | `grep -q GITHUB_HEAD_REF scripts/env-contract.mjs` | Re-copy `env-contract.mjs` (knows the PR gates' variables) |
+| 0.10.0 | `grep -q unverified-pr .claude/hooks/guard-pr.mjs` | Re-copy `guard-pr.mjs`: tier 2+ PRs now also need `## Verification` from the `architect:verifier` agent in `notes.md` |
+| 0.10.0 | `grep -q "Test changes" .github/pull_request_template.md` and `test -f .github/ISSUE_TEMPLATE/bug.yml` | PR template gains "Verification" and "Test changes"; add the bug issue form (translated). Same text in the `open-pull-request` skill's body |
+| 0.10.0 | `grep -q fail-to-pass AGENTS.md` (or the repo's instruction file) and `grep -q verifier .claude/skills/develop-feature/SKILL.md .claude/skills/fix-bug/SKILL.md` | Port rule 2 and rule 8 of `templates/AGENTS.md` and the 0.10.0 paragraphs of `develop-feature`, `fix-bug`, `open-pull-request`, in the repo's language — `references/testing.md` "Proving a test proves something" |
+| 0.10.1 | `grep -q GIT_GLOBAL .claude/hooks/guard-bash.mjs` | Re-copy `guard-bash.mjs`: commits from a worktree on a feature branch stop being refused, and `git -C` no longer skips the git rules |
 
 The 0.7.1 ordering row is not academic: if this repository hit the ordering bug this
 skill's own migration is trying to fix, applying stage L's updated files is

@@ -188,6 +188,16 @@ The axis where mistakes are unrecoverable. Be thorough.
 - What is covered: pure logic, data access, HTTP handlers, UI, end-to-end?
 - **Is there a regression test culture?** Look for tests referencing issue or PR
   numbers. Their absence means fixed bugs come back.
+- **Is "the regression test fails without the fix" checked, or only asked
+  for?** Without `fail-to-pass` (or an equivalent CI job) it is a sentence, and
+  a test written after the fix usually passes either way.
+- **Can a test be deleted, skipped or weakened without anyone being told?**
+  Agents under pressure to get green do exactly that; `test-integrity` makes it
+  visible.
+- **Does anyone other than the builder use the change before it ships?** A
+  verifier with a fresh context, a human trying the preview, end-to-end tests
+  on the critical path. The builder's own "it works" is the weakest evidence
+  available.
 - Is there one command that runs everything CI runs? Its absence guarantees
   "works on my machine" PRs.
 - Coverage thresholds, if any — and whether they are enforced or reported.

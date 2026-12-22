@@ -8,7 +8,7 @@ description: Commit, push and open a pull request for {{PROJECT_NAME}}, with pre
 # Open a pull request
 
 In this repository **you commit, push and open the pull request.** The user's
-only manual step is the merge.
+only decision is the merge: they merge, or ask you to.
 
 ## 1. Pre-flight
 
@@ -36,8 +36,17 @@ description.
 
 If this branch implements a spec at tier ≥ 2, run the `spec-reviewer` subagent
 first and append its findings to the spec's `notes.md` under a `## Review`
-heading — `gh pr create` is refused otherwise, and finding that out after
-everything else here has already passed wastes the whole pre-flight.
+heading, then the `architect:verifier` subagent, whose report goes under
+`## Verification`. `gh pr create` is refused without both, and finding that
+out after everything else here has already passed wastes the whole pre-flight.
+
+If any existing test was deleted, skipped or had assertions removed, the body
+needs a "Test changes" section saying why, or CI's `test-integrity` fails.
+Check before opening:
+
+```bash
+node scripts/test-integrity.mjs
+```
 
 ## 2. Commit what is pending
 
@@ -64,6 +73,15 @@ gh pr create --base {{TARGET_BRANCH}} --title "<type>: <short summary>" --body "
 ## How to test
 
 <steps in the preview environment, or "covered by tests X and Y">
+
+## Verification
+
+<what happened when the change was used: the verifier's table from notes.md,
+or for a bug fix the reported steps on the fixed build and what they do now>
+
+## Test changes
+
+<empty, or per file: which test was deleted/skipped/weakened and why>
 
 ## Screenshots
 
@@ -115,4 +133,5 @@ report an environmental failure as "the checks are green".
 
 Give the user: the PR URL, what changed and why, which tests cover it, whether
 there is a migration and whether it is additive, and the current check status.
-Then stop — **the merge is theirs.**
+Then stop. **Merge only if the user asks you to** in the conversation, with
+the checks green (`gh pr merge --squash`); never on your own initiative.

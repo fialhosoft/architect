@@ -63,6 +63,8 @@ code.
 | Archive shipped specs | `release.yml` | `archive-specs.mjs` | stage K applied | `spec-driven.md` |
 | Create GitHub Release | `release.yml` | `extract-changelog.mjs` | stage E applied | `versioning.md` |
 | Verify preview / production | `preview.yml`, `release.yml` | `smoke-test.mjs` | stage G applied | `environments-and-data.md` |
+| Test integrity | `pr-evidence.yml` | `test-integrity.mjs` (+ `_diff.mjs`) | always, stage C | `testing.md` |
+| Regression test fails without the fix | `pr-evidence.yml` | `fail-to-pass.mjs` (+ `_diff.mjs`) | always, stage C | `testing.md` |
 
 `extract-changelog.mjs` and `smoke-test.mjs` were missing from this table until
 0.9.0, and `release.yml` called the first from 0.1.0 on with no stage installing

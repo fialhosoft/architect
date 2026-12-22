@@ -71,7 +71,12 @@ Distinguish honestly:
    node scripts/trace-check.mjs
    node scripts/spec-freshness.mjs
    node scripts/constitution-check.mjs docs/specs/<this-spec>
+   node scripts/test-integrity.mjs
    ```
+   `test-integrity` findings deserve your own judgement, not just its exit
+   code: an existing test that got weaker in the same diff that changed the
+   code it tests is the classic way to make a wrong change look green. Name it
+   even when the PR body explains it, if the explanation does not hold.
 2. **Constitution.** Anything violating an article with no entry in the plan's
    exception log. An exception that was taken and recorded is not a finding. The
    script above only proves every article got a row — it cannot tell you whether

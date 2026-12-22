@@ -36,9 +36,19 @@ the first plausible theory instead of the one the message states.
 
 ## 2. Write the failing test
 
-Put it where the behaviour belongs — see the `testing` skill. Run it and
-**confirm it fails for the right reason**. A test that passes before the fix is
-testing something else.
+Put it where the behaviour belongs — see the `testing` skill. Build it from
+the report's steps (the bug issue form asks for steps, expected and actual):
+the test does the steps and asserts the expected result. Run it and **confirm
+it fails for the right reason**, the reported symptom, not an import error. A
+test that passes before the fix is testing something else.
+
+CI checks this for you: `fail-to-pass` runs the PR's tests against the base
+branch's source and fails a `fix` PR whose new test passes there. Run it
+before pushing, on a clean tree, so you find out now:
+
+```bash
+node scripts/fail-to-pass.mjs --fix
+```
 
 Reference the issue or PR number in the test name. Future readers need to know
 why an odd-looking case is being asserted.
@@ -57,6 +67,16 @@ you have not found it yet.
 ```bash
 {{VERIFY_COMMAND}}
 ```
+
+Then reproduce the original report on the fixed build, the way the user hit
+it: the screen in the browser, the request, the command. Write what happened
+under "Verification" in the PR body. For a bug on a screen, the
+`architect:verifier` subagent can do this in a fresh context with the report's
+steps.
+
+Never get to green by deleting, skipping or loosening an existing test. If one
+breaks, either the fix is wrong or the test encoded the bug; in the second case
+change it on purpose and explain it under "Test changes" in the PR body.
 
 Then ask whether the same mistake exists elsewhere. A bug found in one endpoint
 is often a pattern repeated across several — search for it.

@@ -176,6 +176,11 @@ the idea is written is what lets `write-spec` turn them into AC-ids later
 instead of inventing them, and what lets an agent pick the issue up without
 guessing. The form never applies `agente:aprovada`: approval is a human act.
 
+Bugs enter from `templates/ISSUE_TEMPLATE/bug.yml` (since 0.10.0): steps,
+expected, actual. The steps are what the regression test does and "expected"
+is what it asserts, which is how `fix-bug` writes a test that fails for the
+reported reason and how `fail-to-pass` can then prove it.
+
 ## Pull request template
 
 The template exists to make the author check the things CI cannot. Every item
@@ -192,7 +197,9 @@ Good items are the ones tied to a real failure mode of *this* project:
 - [ ] If I added an env var, it is set in every environment that needs it
 ```
 
-Every template carries **Summary**, **How to test**, **Screenshots** (repos
+Every template carries **Summary**, **Verification** (what happened when the
+change was used), **Test changes** (why a test was deleted, skipped or
+weakened; `test-integrity` reads it), **How to test**, **Screenshots** (repos
 with a UI) and a `Closes #N` line: the link is how an issue closes on merge and
 how anything reading the issue tracker learns the idea shipped.
 
